@@ -566,6 +566,12 @@ pub struct AppSettings {
 }
 
 /// Every language the built-in speech model hears.
+/// What the built-in speech model heard up to 0.1.4.
+const PARAKEET_LANGUAGES: [&str; 25] = [
+    "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt",
+    "pl", "pt", "ro", "ru", "sk", "sl", "es", "sv", "uk",
+];
+
 fn default_spoken_languages() -> Vec<String> {
     crate::cleanup::SPEECH_LANGUAGES
         .iter()
@@ -1310,6 +1316,20 @@ fn apply_settings_migrations(
         updated = true;
     }
 
+    // The built-in speech model changed: drop languages it can't hear. Someone
+    // who never removed any of the old model's languages gets all the new ones.
+    let hears = |code: &String| crate::cleanup::SPEECH_LANGUAGES.contains(&code.as_str());
+    if !settings.spoken_languages.iter().all(hears) {
+        let had_all = PARAKEET_LANGUAGES
+            .iter()
+            .all(|old| settings.spoken_languages.iter().any(|code| code == old));
+        settings.spoken_languages.retain(hears);
+        if had_all || settings.spoken_languages.is_empty() {
+            settings.spoken_languages = default_spoken_languages();
+        }
+        updated = true;
+    }
+
     // One-time clipboard restore delay migration (only while the new key is
     // absent): on macOS it takes over from the "after" paste delay. Someone
     // who raised that above the new default did it to stop the old clipboard
@@ -1936,6 +1956,18 @@ mod tests {
 
         let chosen = backfilled(serde_json::json!({ "spoken_languages": ["en"] }));
         assert_eq!(chosen.spoken_languages, vec!["en"]);
+    }
+
+    #[test]
+    fn languages_the_new_speech_model_lacks_are_dropped() {
+        let all = backfilled(serde_json::json!({ "spoken_languages": PARAKEET_LANGUAGES }));
+        assert_eq!(all.spoken_languages, default_spoken_languages());
+
+        let some = backfilled(serde_json::json!({ "spoken_languages": ["en", "ru", "fr"] }));
+        assert_eq!(some.spoken_languages, vec!["en", "fr"]);
+
+        let none_left = backfilled(serde_json::json!({ "spoken_languages": ["ru", "uk"] }));
+        assert_eq!(none_left.spoken_languages, default_spoken_languages());
     }
 
     #[test]

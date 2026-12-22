@@ -4,7 +4,8 @@
     run.py LLAMA_SERVER MODEL.gguf [--cpu] [--show] [--languages "English, French"]
 
 Starts llama-server on a free local port, sends every case through the prompt in
-prompt.json, and reports pass/fail and speed. Uses only the standard library.
+prompt.json, and reports pass/fail by kind and speed. Uses only the standard
+library. Never train on these cases, or they stop measuring anything.
 """
 
 import argparse
@@ -56,13 +57,22 @@ def normalize(text):
     return " ".join(re.sub(r"[^\w\s'|-]", " ", text).split())
 
 
+# Written without spaces, or with particles and articles joined to the word.
+JOINED = re.compile(r"[\u0600-\u06ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af]")
+
+
 def contains(text, phrase):
+    # One Korean or Chinese syllable is inside many other words, so it must stand alone.
+    if JOINED.search(phrase) and len(normalize(phrase)) > 1:
+        return normalize(phrase) in text
     return re.search(rf"(?<!\w){re.escape(normalize(phrase))}(?!\w)", text) is not None
 
 
 def problems(case, output):
     text = normalize(output)
     found = []
+    if case.get("same") and text != normalize(case["in"]):
+        found.append("changed text that was already fine")
     for phrase in case["must"]:
         if not any(contains(text, option) for option in phrase.split("|")):
             found.append(f"missing '{phrase}'")
@@ -114,19 +124,25 @@ def main():
             return reply["choices"][0]["message"]["content"].strip()
 
         def wrap(text):
-            return f"<transcript>{text}</transcript>"
+            return f"<transcript>{text}</transcript>\n\n{prompt['reminder']}"
 
         clean("warm up")
         times, passed = [], 0
+        kinds = {}
         for case in cases:
             started = time.time()
             output = clean(case["in"])
             times.append(time.time() - started)
             found = problems(case, output)
             passed += not found
+            tally = kinds.setdefault(case["kind"], [0, 0])
+            tally[0] += not found
+            tally[1] += 1
             if found or args.show:
                 print(f"[{'FAIL' if found else 'ok'}] {case['id']}: {', '.join(found)}")
                 print(f"    in:  {case['in']}\n    out: {output}")
+        for kind, (right, total) in kinds.items():
+            print(f"  {kind:<12} {right}/{total}")
         memory = subprocess.run(
             ["ps", "-o", "rss=", "-p", str(process.pid)], capture_output=True, text=True
         ).stdout.strip()

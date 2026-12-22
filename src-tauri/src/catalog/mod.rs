@@ -305,12 +305,23 @@ impl From<&CatalogModel> for ModelDescriptor {
 /// stays out of [`ModelDescriptor`] (mirrors, results) can
 /// be looked up separately.
 static ROOT: Lazy<CatalogRoot> = Lazy::new(|| {
-    let root: CatalogRoot = serde_json::from_str(include_str!("catalog.json"))
+    let mut root: CatalogRoot = serde_json::from_str(include_str!("catalog.json"))
         .expect("bundled catalog.json is valid JSON matching the catalog schema");
     assert_eq!(
         root.schema, SCHEMA,
         "bundled catalog.json has an unsupported schema"
     );
+    // The built-in speech model is offered as the file the app is built
+    // around, whichever quant the package would pick.
+    for model in &mut root.models {
+        let builtin = model.files.iter().find_map(|(quant, file)| {
+            (format!("{}/{}", model.repository, file.filename) == crate::cleanup::SPEECH_MODEL_ID)
+                .then(|| quant.clone())
+        });
+        if let Some(quant) = builtin {
+            model.quant = quant;
+        }
+    }
     root
 });
 
@@ -536,8 +547,22 @@ mod tests {
                 .find(|d| d.id == id)
                 .expect("ASR model is offered");
             assert_eq!(desc.default_quant.as_deref(), Some(m.quant.as_str()));
-            assert_eq!(m.quant, "Q8_0");
+            if desc.id != crate::cleanup::SPEECH_MODEL_ID {
+                assert_eq!(m.quant, "Q8_0");
+            }
         }
+    }
+
+    #[test]
+    fn the_builtin_speech_model_is_offered_with_its_languages() {
+        let model = CATALOG
+            .iter()
+            .find(|d| d.id == crate::cleanup::SPEECH_MODEL_ID)
+            .expect("the built-in speech model can be downloaded");
+        assert_eq!(
+            model.caps.languages.as_deref().unwrap(),
+            crate::cleanup::SPEECH_LANGUAGES
+        );
     }
 
     #[test]

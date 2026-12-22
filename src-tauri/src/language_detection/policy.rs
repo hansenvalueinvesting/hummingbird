@@ -180,13 +180,15 @@ pub fn plan(
 
     match auto_language(model, preferred, labels) {
         AutoLanguage::Native => {
-            if mode == LanguageDetectionMode::Always && !model.streaming {
+            if !model.streaming {
                 let unrestricted = ModelLanguages {
                     detects: false,
                     ..*model
                 };
                 match auto_language(&unrestricted, preferred, labels) {
-                    AutoLanguage::Detect { languages, allowed } => {
+                    AutoLanguage::Detect { languages, allowed }
+                        if mode == LanguageDetectionMode::Always =>
+                    {
                         return Plan::Detect {
                             languages,
                             allowed,
@@ -383,13 +385,16 @@ mod tests {
     }
 
     #[test]
-    fn native_detection_is_kept_unless_always_and_not_streaming() {
+    fn native_detection_is_kept_unless_always_or_one_language() {
         let languages = codes("en de");
         let whisper = model(&languages, true, false);
         let always = detect("en de", "en de", Native);
         assert_eq!(plan_on(&whisper, "auto", "en de", WhenNeeded), Plan::Native);
         assert_eq!(plan_on(&whisper, "auto", "en de", Always), always);
-        assert_eq!(plan_on(&whisper, "auto", "en", WhenNeeded), Plan::Native);
+        assert_eq!(
+            plan_on(&whisper, "auto", "en", WhenNeeded),
+            fixed("en", Selected)
+        );
         assert_eq!(
             plan_on(&whisper, "auto", "en ja", Always),
             fixed("en", Selected)

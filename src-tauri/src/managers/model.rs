@@ -1473,6 +1473,16 @@ impl ModelManager {
             }
         }
 
+        // Only the built-in speech model is ever used: once it's on disk, it
+        // replaces whatever an older version had selected.
+        let builtin = crate::cleanup::SPEECH_MODEL_ID;
+        if settings.selected_model != builtin
+            && Self::selected_model_is_available(&self.available_models.lock().unwrap(), builtin)
+        {
+            settings.selected_model = builtin.to_string();
+            write_settings(&self.app_handle, settings.clone());
+        }
+
         // If onboarding is still pending, do not auto-select just because a
         // compatible model exists on disk or in the shared HF cache. The
         // onboarding model step should present that choice explicitly.

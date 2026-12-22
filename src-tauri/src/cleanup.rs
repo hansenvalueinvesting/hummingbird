@@ -29,12 +29,12 @@ use crate::managers::model::ModelManager;
 
 /// The speech model every dictation uses: `{repo}/{file}` as in the catalog.
 pub const SPEECH_MODEL_ID: &str =
-    "handy-computer/parakeet-tdt-0.6b-v3-gguf/parakeet-tdt-0.6b-v3-Q8_0.gguf";
+    "handy-computer/cohere-transcribe-2.0-gguf/cohere-transcribe-2.0-Q5_K_M.gguf";
 
-/// What that model hears. It works out which one by itself.
-pub const SPEECH_LANGUAGES: [&str; 25] = [
-    "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt",
-    "pl", "pt", "ro", "ru", "sk", "sl", "es", "sv", "uk",
+/// What that model hears. It works out which one by itself, unless the person
+/// has only one of them selected.
+pub const SPEECH_LANGUAGES: [&str; 14] = [
+    "en", "fr", "de", "it", "es", "pt", "el", "nl", "pl", "zh", "ja", "ko", "vi", "ar",
 ];
 
 /// Id the cleanup model's download events carry.
@@ -48,9 +48,9 @@ pub struct ModelFile {
 }
 
 pub const MODEL: ModelFile = ModelFile {
-    repo_id: "Qwen/Qwen3-4B-GGUF",
-    revision: "bc640142c66e1fdd12af0bd68f40445458f3869b",
-    filename: "Qwen3-4B-Q4_K_M.gguf",
+    repo_id: "unsloth/Qwen3.5-4B-GGUF",
+    revision: "e87f176479d0855a907a41277aca2f8ee7a09523",
+    filename: "Qwen3.5-4B-Q4_K_M.gguf",
 };
 
 /// Prompt, input and output share this many tokens.
@@ -62,6 +62,9 @@ const START_TIMEOUT: Duration = Duration::from_secs(90);
 #[derive(Deserialize)]
 struct Prompt {
     system: String,
+    /// Follows every transcript, so the last thing the model reads is its own
+    /// task and not an instruction someone dictated.
+    reminder: String,
     examples: Vec<Example>,
 }
 
@@ -250,7 +253,10 @@ fn language_hint(chosen: &[String]) -> String {
 }
 
 fn wrap(transcript: &str) -> String {
-    format!("<transcript>{transcript}</transcript>")
+    format!(
+        "<transcript>{transcript}</transcript>\n\n{}",
+        PROMPT.reminder
+    )
 }
 
 /// `llama-server` sits beside the app's own executable, both in the bundle and
@@ -349,6 +355,7 @@ mod tests {
     #[test]
     fn prompt_file_loads() {
         assert!(!PROMPT.system.is_empty());
+        assert!(!PROMPT.reminder.is_empty());
         assert!(!PROMPT.examples.is_empty());
     }
 

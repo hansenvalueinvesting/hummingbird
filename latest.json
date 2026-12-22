@@ -1,11 +1,11 @@
 {
-  "version": "0.1.3",
-  "notes": "Statistics: total words, recordings and a heat map of words per day. The menu bar now says Open App. Word counts (only the number) are added to a total shown on GitHub.",
-  "pub_date": "2026-12-22T06:11:05Z",
+  "version": "0.1.4",
+  "notes": "Pasting works in apps that are slow to respond, and \"Up to date\" no longer stays on the update button.",
+  "pub_date": "2026-12-22T16:42:54Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUNlRCc0lseWIxNlllRVpJN3VORE9UeUxPNy9VWmMwcXQ5MURIOXJpMnhSTkRsRENqYlJtb1d4bW9idzdyL1ZzSXlWVVVJeXErVWpuM1RqMlZ1R2x4Z2hra1dxemJKQ1FzPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTE5ODY1CWZpbGU6SHVtbWluZ2JpcmRfYWFyY2g2NC5hcHAudGFyLmd6CloxdkpNdHR5Q2YzRU9HMnlrMytpdXpWSWdQaG9sekJLaW5BWmowVkE5eVluSWJwbHVpdGszcDRvYmJqa1VMUUdmLytmeFFteUxjZnBXTFNqaW1UV0JBPT0K",
-      "url": "https://github.com/hansenvalueinvesting/hummingbird/releases/download/v0.1.3/Hummingbird_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUNlRCc0lseWIxNmJkNkREbWY0akJIdGFjZzZmbVg3dzNUUGlrOXFlZ2JGYmNYajZxazdvejRIOUdIWk8vWDY1NFg0dk5GaUFVQ0VhRkRFcCtnWjA2SENKV00xZlRISWc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTU3NzczCWZpbGU6SHVtbWluZ2JpcmRfYWFyY2g2NC5hcHAudGFyLmd6CnZyQ2NXd3N0YnB6dE1FcUZQUDVNMTdJcjBlSFJERU96NXppUmFsdWV1WWcycitJQXpDVWRXRUFCdlBmYlpMUjJzY3hTb3had3JFZ2NqdnVWdnErb0JRPT0K",
+      "url": "https://github.com/hansenvalueinvesting/hummingbird/releases/download/v0.1.4/Hummingbird_aarch64.app.tar.gz"
     }
   }
 }

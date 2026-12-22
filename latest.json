@@ -1,0 +1,11 @@
+{
+  "version": "0.1.1",
+  "notes": "Built-in updates, and a menu bar menu with the version and Quit.",
+  "pub_date": "2026-12-22T03:24:50Z",
+  "platforms": {
+    "darwin-aarch64": {
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUNlRCc0lseWIxNlZHM1gzbmdmNWR2dUs2Ukg2ZEIxblc3bmpFZCswaGFvQlV2bWM1SDhYWnBQcUVsZTZlY01KS3FKVXpqMHNDaGNQSnFMUStuaVNsSnFYcWpKTXZ5bXdvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTA5ODkwCWZpbGU6SHVtbWluZ2JpcmRfYWFyY2g2NC5hcHAudGFyLmd6CmNna2FiYXozNEhkcmp0eHlGelpXNXNVcHR5QlFhclV6aExoblpZTTk1QW5vbC94aTBRQXBlbjEyOE16ay9Fa3VoNG5JOHhNWkpFSDRmZU82K1MvNUFBPT0K",
+      "url": "https://github.com/hansenvalueinvesting/hummingbird/releases/download/v0.1.1/Hummingbird_aarch64.app.tar.gz"
+    }
+  }
+}

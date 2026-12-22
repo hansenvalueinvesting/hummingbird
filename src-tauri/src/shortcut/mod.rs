@@ -724,6 +724,15 @@ pub fn change_spoken_languages_setting(
     let mut settings = settings::get_settings(&app);
     settings.spoken_languages = languages;
     settings::write_settings(&app, settings);
+    // The cleanup prompt names the languages, and reading a changed one takes
+    // longer than a dictation may wait.
+    if app
+        .state::<std::sync::Arc<crate::managers::model::ModelManager>>()
+        .cleanup_model_path()
+        .is_some()
+    {
+        crate::cleanup::Cleanup::warm_up(&app);
+    }
     Ok(())
 }
 

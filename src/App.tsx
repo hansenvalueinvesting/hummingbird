@@ -123,7 +123,7 @@ function App() {
           </div>
         </>
       )}
-      <NoticePanel />
+      <NoticePanel pinned={screen === "settings" && page === null} />
     </div>
   );
 }

@@ -14,6 +14,7 @@ use std::io::Read;
 use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -58,6 +59,7 @@ const CONTEXT_TOKENS: u32 = 8192;
 /// Longer transcripts would not fit twice in the context, so they are left as is.
 const MAX_INPUT_CHARS: usize = 10_000;
 const START_TIMEOUT: Duration = Duration::from_secs(90);
+const MAX_TIMEOUTS: u32 = 2;
 
 #[derive(Deserialize)]
 struct Prompt {
@@ -82,11 +84,12 @@ static PROMPT: Lazy<Prompt> = Lazy::new(|| {
 
 /// The running model process. Dropping it closes the child's stdin, which is
 /// what stops it, so it also stops if this app crashes.
-struct Server {
+pub struct Server {
     /// Always set until drop.
     child: Option<Child>,
-    base_url: String,
-    key: String,
+    connection: Connection,
+    /// The system prompt it has already read, and so answers quickly.
+    primed_for: Option<String>,
 }
 
 impl Drop for Server {
@@ -99,9 +102,56 @@ impl Drop for Server {
     }
 }
 
+/// Why a request got no usable reply.
+enum Failure {
+    /// The server is gone or broken. After a GPU error it answers every later
+    /// request with an error too, so only a new process helps.
+    Server(anyhow::Error),
+    /// The server is fine, but this reply can't be used.
+    Reply(anyhow::Error),
+}
+
+impl From<Failure> for anyhow::Error {
+    fn from(failure: Failure) -> Self {
+        match failure {
+            Failure::Server(e) | Failure::Reply(e) => e,
+        }
+    }
+}
+
+/// Where a running server listens, and the key it wants.
+#[derive(Clone)]
+struct Connection {
+    base_url: String,
+    key: String,
+}
+
+/// What cleanup needs from the app. Tests stand in a broken or slow server.
+pub trait Host: Clone + Send + Sync + 'static {
+    fn system_prompt(&self) -> String;
+    fn launch(&self) -> Result<Server>;
+}
+
+impl Host for AppHandle {
+    fn system_prompt(&self) -> String {
+        let chosen = crate::settings::get_settings(self).spoken_languages;
+        format!("{}{}", PROMPT.system, language_hint(&chosen))
+    }
+
+    fn launch(&self) -> Result<Server> {
+        let model = self
+            .state::<Arc<ModelManager>>()
+            .cleanup_model_path()
+            .ok_or_else(|| anyhow!("the cleanup model is not downloaded"))?;
+        spawn(&server_binary()?, &model)
+    }
+}
+
 pub struct Cleanup {
     server: Mutex<Option<Server>>,
     client: reqwest::Client,
+    /// Dictations in a row that a ready server didn't answer in time.
+    timeouts: AtomicU32,
 }
 
 impl Cleanup {
@@ -113,6 +163,7 @@ impl Cleanup {
                 .no_proxy()
                 .build()
                 .unwrap_or_default(),
+            timeouts: AtomicU32::new(0),
         }
     }
 
@@ -124,27 +175,46 @@ impl Cleanup {
             let started = Instant::now();
             let cleanup = app.state::<Arc<Cleanup>>().inner().clone();
             match cleanup.warm(&app).await {
-                Ok(_) => info!("Cleanup model ready in {:?}", started.elapsed()),
+                Ok(()) => info!("Cleanup model ready in {:?}", started.elapsed()),
                 Err(e) => warn!("Cleanup model did not start: {e:#}"),
             }
         });
     }
 
     /// Load the model and its prompt, waiting until both are ready.
-    pub async fn warm(&self, app: &AppHandle) -> Result<()> {
-        self.request(app, "um hello").await.map(|_| ())
+    pub async fn warm(self: &Arc<Self>, host: &impl Host) -> Result<()> {
+        self.ready(host).await.map(|_| ())
     }
 
     /// Clean `transcript`. An error means the caller should use it as it is.
-    pub async fn clean(&self, app: &AppHandle, transcript: &str) -> Result<String> {
+    pub async fn clean(self: &Arc<Self>, host: &impl Host, transcript: &str) -> Result<String> {
         let transcript = transcript.trim();
         if transcript.chars().count() > MAX_INPUT_CHARS {
             bail!("transcript is too long to clean");
         }
         let started = Instant::now();
-        let cleaned = tokio::time::timeout(time_limit(transcript), self.request(app, transcript))
-            .await
-            .map_err(|_| anyhow!("timed out after {:?}", started.elapsed()))??;
+        let mut asked = None;
+        let cleaned = tokio::time::timeout(
+            time_limit(transcript),
+            self.request(host, transcript, &mut asked),
+        )
+        .await;
+        let cleaned = match cleaned {
+            Ok(result) => {
+                self.timeouts.store(0, Ordering::Relaxed);
+                result?
+            }
+            Err(_) => {
+                match asked {
+                    None => bail!(
+                        "the model was still loading after {:.0?}",
+                        started.elapsed()
+                    ),
+                    Some(server) => self.timed_out(host, &server).await,
+                }
+                bail!("the model took longer than {:.0?}", started.elapsed());
+            }
+        };
         if !keeps_meaning(transcript, &cleaned) {
             bail!("the model changed too much");
         }
@@ -152,12 +222,51 @@ impl Cleanup {
         Ok(cleaned)
     }
 
-    async fn request(&self, app: &AppHandle, transcript: &str) -> Result<String> {
-        let (base_url, key) = self.ensure_started(app).await?;
-        let mut system = PROMPT.system.clone();
-        system.push_str(&language_hint(
-            &crate::settings::get_settings(app).spoken_languages,
-        ));
+    /// A ready server that keeps missing the limit may be stuck: replace it.
+    async fn timed_out(self: &Arc<Self>, host: &impl Host, server: &Connection) {
+        if self.timeouts.fetch_add(1, Ordering::Relaxed) + 1 >= MAX_TIMEOUTS {
+            warn!("Restarting the cleanup model: it keeps timing out");
+            self.timeouts.store(0, Ordering::Relaxed);
+            self.discard(server).await;
+            // Have the next one ready without keeping this dictation waiting.
+            let (this, host) = (self.clone(), host.clone());
+            tauri::async_runtime::spawn(async move { this.warm(&host).await });
+        }
+    }
+
+    /// Ask for a cleaned transcript, once more on a new server if this one
+    /// turns out to be broken. `asked` is the server holding the transcript.
+    async fn request(
+        self: &Arc<Self>,
+        host: &impl Host,
+        transcript: &str,
+        asked: &mut Option<Connection>,
+    ) -> Result<String> {
+        let mut retried = false;
+        loop {
+            *asked = None;
+            let (server, system) = self.ready(host).await?;
+            *asked = Some(server.clone());
+            match self.complete(&server, &system, transcript).await {
+                Err(Failure::Server(e)) => {
+                    self.discard(&server).await;
+                    if retried {
+                        return Err(e);
+                    }
+                    warn!("Restarting the cleanup model: {e:#}");
+                    retried = true;
+                }
+                reply => return Ok(reply?),
+            }
+        }
+    }
+
+    async fn complete(
+        &self,
+        server: &Connection,
+        system: &str,
+        transcript: &str,
+    ) -> Result<String, Failure> {
         let mut messages = vec![json!({"role": "system", "content": system})];
         for example in &PROMPT.examples {
             messages.push(json!({"role": "user", "content": wrap(&example.input)}));
@@ -167,8 +276,8 @@ impl Cleanup {
 
         let response = self
             .client
-            .post(format!("{base_url}/v1/chat/completions"))
-            .bearer_auth(key)
+            .post(format!("{}/v1/chat/completions", server.base_url))
+            .bearer_auth(&server.key)
             .json(&json!({
                 "messages": messages,
                 "temperature": 0,
@@ -177,42 +286,81 @@ impl Cleanup {
                 "chat_template_kwargs": {"enable_thinking": false},
             }))
             .send()
-            .await;
-        let response = match response {
-            Ok(response) => response,
-            Err(e) => {
-                // The process is gone or wedged: start a fresh one next time.
-                self.server.lock().await.take();
-                return Err(e).context("the cleanup model stopped responding");
-            }
-        };
-        let body: serde_json::Value = response.error_for_status()?.json().await?;
+            .await
+            .context("the cleanup model stopped responding")
+            .map_err(Failure::Server)?;
+        let status = response.status();
+        let body: serde_json::Value = response
+            .json()
+            .await
+            .context("the cleanup model's reply was unreadable")
+            .map_err(Failure::Server)?;
+        if !status.is_success() {
+            let e = anyhow!(
+                "the cleanup model answered {status}: {}",
+                body["error"]["message"].as_str().unwrap_or("no reason")
+            );
+            return Err(if status.is_server_error() {
+                Failure::Server(e)
+            } else {
+                Failure::Reply(e)
+            });
+        }
         let choice = &body["choices"][0];
         if choice["finish_reason"] == "length" {
-            bail!("the reply was cut off");
+            return Err(Failure::Reply(anyhow!("the reply was cut off")));
         }
         choice["message"]["content"]
             .as_str()
             .map(|text| text.trim().to_string())
-            .ok_or_else(|| anyhow!("the reply had no text"))
+            .ok_or_else(|| Failure::Reply(anyhow!("the reply had no text")))
     }
 
-    /// The running server's address and key, starting it if needed. Callers
-    /// that arrive while it starts wait for the same one.
-    async fn ensure_started(&self, app: &AppHandle) -> Result<(String, String)> {
-        let mut server = self.server.lock().await;
-        if let Some(running) = server.as_ref() {
-            return Ok((running.base_url.clone(), running.key.clone()));
+    /// A server that has loaded the model and read the prompt it returns, which
+    /// can take longer than a dictation may wait. So it runs on its own:
+    /// a caller that gives up doesn't undo the work for the next one.
+    async fn ready(self: &Arc<Self>, host: &impl Host) -> Result<(Connection, String)> {
+        let (this, host) = (self.clone(), host.clone());
+        tauri::async_runtime::spawn(async move { this.prepare(&host).await }).await?
+    }
+
+    /// Callers that arrive while a server is being prepared wait for that one.
+    async fn prepare(&self, host: &impl Host) -> Result<(Connection, String)> {
+        let mut slot = self.server.lock().await;
+        // Read only now, so callers that queued up all use the latest.
+        let system = host.system_prompt();
+        // Taken out until it is ready, so a failure on the way stops it.
+        let mut server = match slot.take() {
+            Some(running) => running,
+            None => {
+                let started = host.launch()?;
+                self.wait_ready(&started.connection.base_url).await?;
+                started
+            }
+        };
+        if server.primed_for.as_ref() != Some(&system) {
+            tokio::time::timeout(
+                START_TIMEOUT,
+                self.complete(&server.connection, &system, "um hello"),
+            )
+            .await
+            .context("the cleanup model did not read its prompt in time")??;
+            server.primed_for = Some(system.clone());
         }
-        let model = app
-            .state::<Arc<ModelManager>>()
-            .cleanup_model_path()
-            .ok_or_else(|| anyhow!("the cleanup model is not downloaded"))?;
-        let started = spawn(&server_binary()?, &model)?;
-        self.wait_ready(&started.base_url).await?;
-        let connection = (started.base_url.clone(), started.key.clone());
-        *server = Some(started);
-        Ok(connection)
+        let connection = server.connection.clone();
+        *slot = Some(server);
+        Ok((connection, system))
+    }
+
+    /// Stop `server`, unless another has already taken its place.
+    async fn discard(&self, server: &Connection) {
+        let mut slot = self.server.lock().await;
+        if slot
+            .as_ref()
+            .is_some_and(|running| running.connection.key == server.key)
+        {
+            slot.take();
+        }
     }
 
     async fn wait_ready(&self, base_url: &str) -> Result<()> {
@@ -301,8 +449,11 @@ fn spawn(binary: &Path, model: &Path) -> Result<Server> {
     info!("Started the cleanup model on port {port}");
     Ok(Server {
         child: Some(child),
-        base_url: format!("http://127.0.0.1:{port}"),
-        key,
+        connection: Connection {
+            base_url: format!("http://127.0.0.1:{port}"),
+            key,
+        },
+        primed_for: None,
     })
 }
 
@@ -409,5 +560,191 @@ mod tests {
     fn long_text_gets_more_time_up_to_a_cap() {
         assert!(time_limit("hi") < time_limit(&"word ".repeat(100)));
         assert_eq!(time_limit(&"a".repeat(9_000)), Duration::from_secs(45));
+    }
+
+    use std::sync::Mutex as StdMutex;
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+    /// How a stand-in server treats its chat requests, the first of which is
+    /// always the app priming it.
+    #[derive(Clone, Copy)]
+    enum Fake {
+        Works,
+        /// Primes slower than a short dictation may wait.
+        SlowToPrime,
+        /// Primes, then answers every request with an error, as after a GPU
+        /// failure.
+        BreaksAfterPriming,
+        /// Primes, then never answers.
+        HangsAfterPriming,
+    }
+
+    #[derive(Clone)]
+    struct FakeHost {
+        /// One for each launch in turn; the last repeats.
+        servers: Arc<Vec<Fake>>,
+        launches: Arc<AtomicU32>,
+        prompt: Arc<StdMutex<String>>,
+        primed: Arc<AtomicU32>,
+    }
+
+    impl FakeHost {
+        fn new(servers: &[Fake]) -> Self {
+            Self {
+                servers: Arc::new(servers.to_vec()),
+                launches: Arc::default(),
+                prompt: Arc::new(StdMutex::new("one".into())),
+                primed: Arc::default(),
+            }
+        }
+
+        fn launches(&self) -> u32 {
+            self.launches.load(Ordering::Relaxed)
+        }
+    }
+
+    impl Host for FakeHost {
+        fn system_prompt(&self) -> String {
+            self.prompt.lock().unwrap().clone()
+        }
+
+        fn launch(&self) -> Result<Server> {
+            let nth = self.launches.fetch_add(1, Ordering::Relaxed) as usize;
+            let kind = self.servers[nth.min(self.servers.len() - 1)];
+            let listener = TcpListener::bind(("127.0.0.1", 0))?;
+            listener.set_nonblocking(true)?;
+            let base_url = format!("http://{}", listener.local_addr()?);
+            let listener = tokio::net::TcpListener::from_std(listener)?;
+            let primed = self.primed.clone();
+            tauri::async_runtime::spawn(async move {
+                while let Ok((stream, _)) = listener.accept().await {
+                    tauri::async_runtime::spawn(serve(stream, kind, primed.clone()));
+                }
+            });
+            Ok(Server {
+                child: None,
+                connection: Connection {
+                    base_url,
+                    key: random_key()?,
+                },
+                primed_for: None,
+            })
+        }
+    }
+
+    async fn serve(mut stream: tokio::net::TcpStream, kind: Fake, primed: Arc<AtomicU32>) {
+        let mut seen = Vec::new();
+        let mut buffer = [0u8; 16_384];
+        // The body is JSON, so a complete one parses.
+        let body = loop {
+            let Ok(read @ 1..) = stream.read(&mut buffer).await else {
+                return;
+            };
+            seen.extend_from_slice(&buffer[..read]);
+            let text = String::from_utf8_lossy(&seen).into_owned();
+            let Some((head, body)) = text.split_once("\r\n\r\n") else {
+                continue;
+            };
+            if head.starts_with("GET") {
+                break None;
+            }
+            if let Ok(json) = serde_json::from_str::<serde_json::Value>(body) {
+                break Some(json);
+            }
+        };
+        let (status, reply) = match body {
+            None => ("200 OK", json!({"status": "ok"})),
+            Some(body) => {
+                let last = body["messages"].as_array().unwrap().last().unwrap();
+                let priming = last["content"] == wrap("um hello");
+                if priming {
+                    primed.fetch_add(1, Ordering::Relaxed);
+                }
+                match kind {
+                    Fake::SlowToPrime if priming => {
+                        tokio::time::sleep(Duration::from_secs(8)).await
+                    }
+                    Fake::HangsAfterPriming if !priming => {
+                        tokio::time::sleep(Duration::from_secs(60)).await
+                    }
+                    _ => {}
+                }
+                if matches!(kind, Fake::BreaksAfterPriming) && !priming {
+                    (
+                        "500 Internal Server Error",
+                        json!({"error": {"message": "Compute error."}}),
+                    )
+                } else {
+                    let text = "Send me the file.";
+                    let choice = json!({"finish_reason": "stop", "message": {"content": text}});
+                    ("200 OK", json!({"choices": [choice]}))
+                }
+            }
+        };
+        let reply = reply.to_string();
+        let _ = stream
+            .write_all(
+                format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{reply}",
+                    reply.len()
+                )
+                .as_bytes(),
+            )
+            .await;
+    }
+
+    const SPOKEN: &str = "um send me the file";
+    const CLEAN: &str = "Send me the file.";
+
+    #[tokio::test]
+    async fn a_server_that_answers_with_errors_is_replaced() {
+        let host = FakeHost::new(&[Fake::BreaksAfterPriming, Fake::Works]);
+        let cleanup = Arc::new(Cleanup::new());
+        cleanup.warm(&host).await.unwrap();
+        assert_eq!(cleanup.clean(&host, SPOKEN).await.unwrap(), CLEAN);
+        assert_eq!(cleanup.clean(&host, SPOKEN).await.unwrap(), CLEAN);
+        assert_eq!(host.launches(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_server_that_stays_broken_is_retried_only_once_per_dictation() {
+        let host = FakeHost::new(&[Fake::BreaksAfterPriming]);
+        let cleanup = Arc::new(Cleanup::new());
+        let error = cleanup.clean(&host, SPOKEN).await.unwrap_err();
+        assert!(error.to_string().contains("Compute error."), "{error}");
+        assert_eq!(host.launches(), 2);
+    }
+
+    #[tokio::test]
+    async fn giving_up_on_a_slow_start_does_not_undo_it() {
+        let host = FakeHost::new(&[Fake::SlowToPrime]);
+        let cleanup = Arc::new(Cleanup::new());
+        assert!(cleanup.clean(&host, SPOKEN).await.is_err());
+        assert_eq!(cleanup.clean(&host, SPOKEN).await.unwrap(), CLEAN);
+        assert_eq!(host.launches(), 1);
+        assert_eq!(host.primed.load(Ordering::Relaxed), 1);
+    }
+
+    #[tokio::test]
+    async fn a_server_that_hangs_is_replaced() {
+        let host = FakeHost::new(&[Fake::HangsAfterPriming, Fake::Works]);
+        let cleanup = Arc::new(Cleanup::new());
+        for _ in 0..MAX_TIMEOUTS {
+            assert!(cleanup.clean(&host, SPOKEN).await.is_err());
+        }
+        assert_eq!(cleanup.clean(&host, SPOKEN).await.unwrap(), CLEAN);
+        assert_eq!(host.launches(), 2);
+    }
+
+    #[tokio::test]
+    async fn a_changed_prompt_is_read_once_on_the_same_server() {
+        let host = FakeHost::new(&[Fake::Works]);
+        let cleanup = Arc::new(Cleanup::new());
+        cleanup.warm(&host).await.unwrap();
+        *host.prompt.lock().unwrap() = "two".into();
+        cleanup.warm(&host).await.unwrap();
+        cleanup.clean(&host, SPOKEN).await.unwrap();
+        assert_eq!(host.launches(), 1);
+        assert_eq!(host.primed.load(Ordering::Relaxed), 2);
     }
 }

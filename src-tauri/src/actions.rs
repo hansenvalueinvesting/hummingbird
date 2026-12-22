@@ -216,6 +216,17 @@ enum PostProcessOutcome {
     /// The user asked for it, but it couldn't run or produced nothing, so the
     /// transcript goes out as it is.
     Failed,
+    /// Failed, with a reason worth showing.
+    FailedBecause(String),
+}
+
+/// An error's text, as shown to a person: "it broke" becomes "It broke."
+fn as_sentence(error: &str) -> String {
+    let error = error.trim_end_matches('.');
+    let mut chars = error.chars();
+    chars.next().map_or_else(String::new, |first| {
+        format!("{}{}.", first.to_uppercase(), chars.as_str())
+    })
 }
 
 /// Run the built-in cleanup model over a transcription.
@@ -228,7 +239,7 @@ async fn clean_transcription(app: &AppHandle, transcription: &str) -> PostProces
         Ok(text) => PostProcessOutcome::Done(text),
         Err(e) => {
             warn!("Cleanup skipped: {e:#}");
-            PostProcessOutcome::Failed
+            PostProcessOutcome::FailedBecause(as_sentence(&format!("{e:#}")))
         }
     }
 }
@@ -471,6 +482,8 @@ pub(crate) struct ProcessedTranscription {
     pub post_process_prompt: Option<String>,
     /// `final_text` is the bare transcript because post-processing failed.
     pub post_process_failed: bool,
+    /// Why, when that's known.
+    pub post_process_error: Option<String>,
 }
 
 pub(crate) async fn process_transcription_output(
@@ -483,6 +496,7 @@ pub(crate) async fn process_transcription_output(
     let mut post_processed_text: Option<String> = None;
     let mut post_process_prompt: Option<String> = None;
     let mut post_process_failed = false;
+    let mut post_process_error: Option<String> = None;
 
     if post_process {
         // A reply that's blank once cleaned is no better than none.
@@ -504,6 +518,10 @@ pub(crate) async fn process_transcription_output(
         match outcome {
             PostProcessOutcome::Skipped => {}
             PostProcessOutcome::Failed => post_process_failed = true,
+            PostProcessOutcome::FailedBecause(reason) => {
+                post_process_failed = true;
+                post_process_error = Some(reason);
+            }
             PostProcessOutcome::Done(processed_text) => {
                 post_processed_text = Some(processed_text.clone());
                 final_text = processed_text;
@@ -526,6 +544,7 @@ pub(crate) async fn process_transcription_output(
         post_processed_text,
         post_process_prompt,
         post_process_failed,
+        post_process_error,
     }
 }
 
@@ -909,6 +928,7 @@ impl ShortcutAction for TranscribeAction {
                                 let ah_clone = ah.clone();
                                 let paste_time = Instant::now();
                                 let post_process_failed = processed.post_process_failed;
+                                let post_process_error = processed.post_process_error;
                                 let rm_for_paste = Arc::clone(&rm);
                                 // Taken before the paste thread exists, and so
                                 // before the next session can start.
@@ -950,6 +970,7 @@ impl ShortcutAction for TranscribeAction {
                                                             NoticeCode::PostProcessFailed,
                                                             NoticeSource::Dictation,
                                                         )
+                                                        .with_detail(post_process_error)
                                                     });
                                                     (TranscriptionOutcome::Typed, notice)
                                                 }
@@ -1216,6 +1237,13 @@ mod tests {
             run_post_process(&post_process_settings(&url), "hello"),
             PostProcessOutcome::Failed
         );
+    }
+
+    #[test]
+    fn errors_read_as_sentences() {
+        assert_eq!(super::as_sentence("it broke"), "It broke.");
+        assert_eq!(super::as_sentence("Compute error."), "Compute error.");
+        assert_eq!(super::as_sentence(""), "");
     }
 
     #[test]

@@ -58,7 +58,10 @@ const NoticeRow: React.FC<NoticeRowProps> = ({
   );
 };
 
-const NoticeCard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const NoticeCard: React.FC<{
+  pinned: boolean;
+  children: React.ReactNode;
+}> = ({ pinned, children }) => {
   const toasts = useNoticeStore((s) => s.toasts);
   const panelOpen = useNoticeStore((s) => s.panelOpen);
   const footerShown = useNoticeStore((s) => s.footerShown);
@@ -92,14 +95,17 @@ const NoticeCard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 
   // Over dialogs. Onboarding has no footer, and its Continue button is where
   // the card would be, so there it sits below the window's top bar.
-  const position = footerShown ? "bottom-9" : "top-14";
+  // The settings leave room for it at the top, above the app's name.
+  const position = pinned
+    ? "top-3 inset-x-0 mx-auto w-72"
+    : `${footerShown ? "bottom-9" : "top-14"} end-4 w-80`;
 
   return (
     <div
       data-notices
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className={`fixed ${position} end-4 z-[60] max-h-[60vh] w-80 divide-y divide-line overflow-y-auto rounded-lg border border-line bg-background text-xs text-ink-2 shadow-lg motion-safe:animate-rise`}
+      className={`fixed ${position} z-[60] max-h-[60vh] divide-y divide-line overflow-y-auto rounded-lg border border-line bg-background text-xs text-ink-2 shadow-lg motion-safe:animate-rise`}
     >
       {children}
     </div>
@@ -109,9 +115,13 @@ const NoticeCard: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 /**
  * The only place messages are drawn. It's mounted outside the app's screens, so
  * it also works during onboarding, and a toast opens into the panel in place:
- * they're this one card, showing some notices or all of them.
+ * they're this one card, showing some notices or all of them. `pinned` keeps
+ * the backend's notices up until they're dismissed or their source next works,
+ * so an error from while the window was closed is there when it opens.
  */
-export const NoticePanel: React.FC = () => {
+export const NoticePanel: React.FC<{ pinned?: boolean }> = ({
+  pinned = false,
+}) => {
   const { t } = useTranslation();
   const notices = useNoticeStore((s) => s.notices);
   const local = useNoticeStore((s) => s.local);
@@ -133,7 +143,7 @@ export const NoticePanel: React.FC = () => {
         onDismiss: () => clearLocal(id),
       })),
     ...notices
-      .filter((notice) => isShown(notice.source))
+      .filter((notice) => pinned || isShown(notice.source))
       .map((notice) => {
         const { title, explanation } = noticeDisplay(notice.code);
         return {
@@ -166,7 +176,7 @@ export const NoticePanel: React.FC = () => {
           ))}
       </div>
       {rows.length > 0 && (
-        <NoticeCard>
+        <NoticeCard pinned={pinned}>
           {rows.map(({ id, ...row }) => (
             <NoticeRow key={id} {...row} />
           ))}

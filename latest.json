@@ -1,11 +1,11 @@
 {
-  "version": "0.1.7",
-  "notes": "A loading screen, and the app opens faster. Includes the cleanup fix from 0.1.6.",
-  "pub_date": "2026-12-22T20:05:15Z",
+  "version": "0.1.8",
+  "notes": "A smaller, faster cleanup model that uses about half the memory. The first launch downloads 1.3 GB before you can dictate.",
+  "pub_date": "2026-12-22T20:51:46Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUNlRCc0lseWIxNlpHTHhJc2pUYlNsNThocmhXOXB5QkhZZDh5anpvSFc2K0ZEVXhjZXJtbnRraHlYV2JOWmNPMkYwcmxxQ3BONE5oRXdOWFZSTDljL1VGWUlGck5sc3dNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTY5OTE1CWZpbGU6SHVtbWluZ2JpcmRfYWFyY2g2NC5hcHAudGFyLmd6CkE1V2VOeWludTJOZHVDWFVOSWZKaCtUKzNYUXRpbVNQOWNyUjJJWmRhVkh4a3JucmRPSVpVc3ZtSTRqRmZaWlJWMGxpNnhGVnlWRHRBLzF4S0d4MkRRPT0K",
-      "url": "https://github.com/hansenvalueinvesting/hummingbird/releases/download/v0.1.7/Hummingbird_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUNlRCc0lseWIxNmNpYWZoVU1qUVNDNjFJdWJjOG5CMXRrTVgraGZ3WCt5Qkx0Z0ZxYUFJRmhnVm1OcVdOTVgwcWloWSthRXhRdHdEUk01ZDY5Zlc3TWZCaTJFU1FiL1FvPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTcyNzA2CWZpbGU6SHVtbWluZ2JpcmRfYWFyY2g2NC5hcHAudGFyLmd6ClZWT2VrdHI4S2Q3ZE85UEhtK0JkUGpoOWYzYXprMXV6WC9RWmd2d3FUVmFWeVc4NU1vd1luZWFwa2NIM2c0RUJVYWhnMXB4cytseDJHTEQ2K3lmQkFBPT0K",
+      "url": "https://github.com/hansenvalueinvesting/hummingbird/releases/download/v0.1.8/Hummingbird_aarch64.app.tar.gz"
     }
   }
 }

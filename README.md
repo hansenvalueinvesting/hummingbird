@@ -16,6 +16,10 @@ The app isn't registered with Apple, so macOS blocks it the first time. Open it 
 
 There are two: the shortcut (Option+Space to start with) and the languages you speak (all of them to start with). The window also shows which speech and cleanup models are in use.
 
+## History
+
+The clock in the top right corner opens your past dictations: when, the raw text, the polished text with the changes marked, and the recording. They stay on your Mac, and each is deleted after a week.
+
 ## Updates
 
 The settings window shows an **Update** button when there is a new version. macOS treats each version as a new app, so it asks for the microphone and Accessibility again.

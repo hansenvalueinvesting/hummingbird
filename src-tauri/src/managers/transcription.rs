@@ -1012,6 +1012,7 @@ impl TranscriptionManager {
             self.maybe_unload_immediately("empty audio");
             return Ok(Transcription {
                 text: String::new(),
+                raw_text: String::new(),
                 language: None,
             });
         }
@@ -1024,6 +1025,7 @@ impl TranscriptionManager {
         let language = outcome
             .setup
             .spoken_language(outcome.model_detected_language.as_deref());
+        let raw_text = outcome.text.trim().to_string();
         let final_result = finish_text(outcome, &settings);
 
         let translation_note = if settings.translate_to_english {
@@ -1055,6 +1057,7 @@ impl TranscriptionManager {
 
         Ok(Transcription {
             text: final_result,
+            raw_text,
             language: Some(language),
         })
     }
@@ -1247,6 +1250,8 @@ pub struct Transcription {
     /// The language it ran in and how that was chosen; `None` when there was
     /// no audio to run.
     pub language: Option<LanguageDecision>,
+    /// What the model wrote, before custom words and filler removal.
+    pub raw_text: String,
 }
 
 /// What one transcription decoded (live or in batch), with how its runs were

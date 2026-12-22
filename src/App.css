@@ -284,3 +284,17 @@
 .setup-progress::-webkit-progress-value {
   background: var(--color-background-ui);
 }
+
+/* The playback position of a recording in history. */
+.recording-slider {
+  appearance: none;
+  height: 4px;
+  border-radius: 2px;
+}
+.recording-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--color-logo-primary);
+}

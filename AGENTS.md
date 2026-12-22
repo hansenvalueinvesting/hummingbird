@@ -4,9 +4,10 @@ This file provides guidance to AI coding assistants working with code in this re
 
 Hummingbird is a modified version of Handy. The notes below come from Handy and still describe the Rust backend, but these parts differ:
 
-- The window is `src/components/simple/`: a setup screen and one settings screen. Handy's other screens are gone.
+- The window is `src/components/simple/`: a setup screen, one settings screen and history. Handy's other screens are gone.
 - Both models are built in. `src-tauri/src/cleanup.rs` picks them and runs text cleanup on every dictation through a bundled `llama-server` (`scripts/build-llama-server.sh`).
 - The cleanup prompt is `cleanup-eval/prompt.json`; score changes with `cleanup-eval/run.py`.
+- History (`HistoryScreen.tsx`, the clock in the top right corner) keeps each dictation and its recording for one week, fixed in `managers/history.rs`. `raw_text` is the speech model's own output; `lib/utils/wordDiff.ts` marks what changed from it to the pasted text.
 - The menu bar icon opens a small fixed menu: version, Settings and Quit. Updates: `UpdateButton.tsx`, `stale_permissions.rs` and `scripts/publish-update.sh` (see the README).
 - Handy's name, logo and artwork may not be used here.
 

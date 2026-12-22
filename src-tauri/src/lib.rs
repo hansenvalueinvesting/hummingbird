@@ -223,6 +223,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(recording_manager.clone());
     app_handle.manage(model_manager.clone());
     app_handle.manage(transcription_manager.clone());
+    history_manager.start_cleanup();
     app_handle.manage(history_manager.clone());
     app_handle.manage(Arc::new(cleanup::Cleanup::new()));
     if model_manager.cleanup_model_path().is_some() {
@@ -737,8 +738,6 @@ pub fn run(cli_args: CliArgs) {
             commands::history::retry_history_entry_transcription,
             commands::history::cancel_history_entry_transcription,
             commands::history::transcribe_file,
-            commands::history::update_history_limit,
-            commands::history::update_recording_retention_period,
             helpers::clamshell::is_laptop,
             notices::get_active_notices,
             notices::dismiss_notice,

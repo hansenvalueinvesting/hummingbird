@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { History, X } from "lucide-react";
 import {
   checkAccessibilityPermission,
   checkMicrophonePermission,
@@ -7,6 +8,7 @@ import {
 import "./App.css";
 import { commands } from "@/bindings";
 import { NoticePanel } from "@/components/notices/NoticePanel";
+import { HistoryScreen } from "@/components/simple/HistoryScreen";
 import { SetupScreen } from "@/components/simple/SetupScreen";
 import { SimpleSettings } from "@/components/simple/SimpleSettings";
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
@@ -28,8 +30,9 @@ const needsSetup = async (): Promise<boolean> => {
 };
 
 function App() {
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [screen, setScreen] = useState<Screen | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const initialized = useRef(false);
   const refreshAudioDevices = useSettingsStore((s) => s.refreshAudioDevices);
   const refreshOutputDevices = useSettingsStore((s) => s.refreshOutputDevices);
@@ -69,7 +72,26 @@ function App() {
       {screen === "setup" ? (
         <SetupScreen onDone={() => setScreen("settings")} />
       ) : (
-        <SimpleSettings />
+        <>
+          {historyOpen ? <HistoryScreen /> : <SimpleSettings />}
+          <button
+            type="button"
+            aria-label={
+              historyOpen ? t("common.close") : t("settings.history.title")
+            }
+            onClick={() => {
+              setHistoryOpen(!historyOpen);
+              window.scrollTo(0, 0);
+            }}
+            className="fixed end-4 top-4 rounded-md bg-background p-1.5 text-ink-3 transition-colors hover:text-text cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary"
+          >
+            {historyOpen ? (
+              <X className="size-5" />
+            ) : (
+              <History className="size-5" />
+            )}
+          </button>
+        </>
       )}
       <NoticePanel />
     </div>

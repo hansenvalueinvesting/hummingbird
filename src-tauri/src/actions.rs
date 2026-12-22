@@ -839,6 +839,7 @@ impl ShortcutAction for TranscribeAction {
                     match transcription_result {
                         Ok(Transcription {
                             text: transcription,
+                            raw_text,
                             language,
                         }) => {
                             debug!(
@@ -878,6 +879,7 @@ impl ShortcutAction for TranscribeAction {
                                 if let Err(err) = hm.save_entry(
                                     file_name,
                                     transcription,
+                                    Some(raw_text),
                                     post_process,
                                     processed.post_processed_text.clone(),
                                     processed.post_process_prompt.clone(),
@@ -1029,6 +1031,7 @@ impl ShortcutAction for TranscribeAction {
                                 if let Err(save_err) = hm.save_entry(
                                     file_name,
                                     String::new(),
+                                    None,
                                     post_process,
                                     None,
                                     None,

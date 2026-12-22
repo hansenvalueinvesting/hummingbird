@@ -312,7 +312,11 @@ impl TranscriptionJobManager {
             cancelled,
             percent: Cell::new(0),
         };
-        let Some(Transcription { text, language }) = tm.transcribe_in_chunks(samples, &control)?
+        let Some(Transcription {
+            text,
+            raw_text,
+            language,
+        }) = tm.transcribe_in_chunks(samples, &control)?
         else {
             return Ok(JobEnd::Cancelled);
         };
@@ -336,6 +340,7 @@ impl TranscriptionJobManager {
         hm.update_transcription(
             entry.id,
             text,
+            Some(raw_text),
             processed.post_processed_text,
             processed.post_process_prompt,
             language,

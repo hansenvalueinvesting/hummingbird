@@ -7,10 +7,17 @@ use serde::{Deserialize, Serialize};
 use specta::Type;
 use std::fs;
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
 use tauri::AppHandle;
 use tauri_specta::Event;
 
 use crate::language_detection::{LanguageDecision, LanguageSource};
+
+/// How long a dictation stays in history: one week.
+const KEEP_SECONDS: i64 = 7 * 24 * 60 * 60;
+
+const CLEANUP_INTERVAL: Duration = Duration::from_secs(60 * 60);
 
 /// Database migrations for transcription history.
 /// Each migration is applied in order. The library tracks which migrations
@@ -37,12 +44,12 @@ static MIGRATIONS: &[M] = &[
 
 /// Nullable columns added outside [`MIGRATIONS`]; see
 /// [`HistoryManager::apply_migrations`].
-const ADDED_COLUMNS: &[&str] = &["source_name", "language", "language_source"];
+const ADDED_COLUMNS: &[&str] = &["source_name", "language", "language_source", "raw_text"];
 
 /// Every column a [`HistoryEntry`] is read from.
 const ENTRY_COLUMNS: &str = "id, file_name, timestamp, saved, title, transcription_text, \
     post_processed_text, post_process_prompt, post_process_requested, source_name, language, \
-    language_source";
+    language_source, raw_text";
 
 #[derive(Clone, Debug, Serialize, Deserialize, Type)]
 pub struct PaginatedHistory {
@@ -71,6 +78,9 @@ pub struct HistoryEntry {
     pub saved: bool,
     pub title: String,
     pub transcription_text: String,
+    /// What the speech model wrote, before filler words were removed; `None`
+    /// before it was recorded.
+    pub raw_text: Option<String>,
     pub post_processed_text: Option<String>,
     pub post_process_prompt: Option<String>,
     pub post_process_requested: bool,
@@ -263,6 +273,7 @@ impl HistoryManager {
             saved: row.get("saved")?,
             title: row.get("title")?,
             transcription_text: row.get("transcription_text")?,
+            raw_text: row.get("raw_text")?,
             post_processed_text: row.get("post_processed_text")?,
             post_process_prompt: row.get("post_process_prompt")?,
             post_process_requested: row.get("post_process_requested")?,
@@ -281,10 +292,12 @@ impl HistoryManager {
 
     /// Save a new history entry to the database.
     /// The WAV file should already have been written to the recordings directory.
+    #[allow(clippy::too_many_arguments)]
     pub fn save_entry(
         &self,
         file_name: String,
         transcription_text: String,
+        raw_text: Option<String>,
         post_process_requested: bool,
         post_processed_text: Option<String>,
         post_process_prompt: Option<String>,
@@ -298,6 +311,7 @@ impl HistoryManager {
             saved: false,
             title: String::new(),
             transcription_text,
+            raw_text,
             post_processed_text,
             post_process_prompt,
             post_process_requested,
@@ -322,6 +336,7 @@ impl HistoryManager {
             saved: false,
             title: String::new(),
             transcription_text: String::new(),
+            raw_text: None,
             post_processed_text: None,
             post_process_prompt: None,
             post_process_requested: false,
@@ -348,8 +363,9 @@ impl HistoryManager {
                 post_process_requested,
                 source_name,
                 language,
-                language_source
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11)",
+                language_source,
+                raw_text
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
             params![
                 &entry.file_name,
                 entry.timestamp,
@@ -362,6 +378,7 @@ impl HistoryManager {
                 &entry.source_name,
                 &entry.language,
                 entry.language_source.map(LanguageSource::as_str),
+                &entry.raw_text,
             ],
         )?;
         entry.id = conn.last_insert_rowid();
@@ -385,6 +402,7 @@ impl HistoryManager {
         &self,
         id: i64,
         transcription_text: String,
+        raw_text: Option<String>,
         post_processed_text: Option<String>,
         post_process_prompt: Option<String>,
         language: Option<LanguageDecision>,
@@ -397,14 +415,16 @@ impl HistoryManager {
                  post_processed_text = ?2,
                  post_process_prompt = ?3,
                  language = ?4,
-                 language_source = ?5
-             WHERE id = ?6",
+                 language_source = ?5,
+                 raw_text = ?6
+             WHERE id = ?7",
             params![
                 transcription_text,
                 post_processed_text,
                 post_process_prompt,
                 language,
                 language_source.map(LanguageSource::as_str),
+                raw_text,
                 id
             ],
         )?;
@@ -432,126 +452,57 @@ impl HistoryManager {
         Ok(entry)
     }
 
+    /// Deletes dictations older than [`KEEP_SECONDS`] with their recordings.
     pub fn cleanup_old_entries(&self) -> Result<()> {
-        let retention_period = crate::settings::get_recording_retention_period(&self.app_handle);
-
-        match retention_period {
-            crate::settings::RecordingRetentionPeriod::Never => {
-                // Don't delete anything
-                Ok(())
-            }
-            crate::settings::RecordingRetentionPeriod::PreserveLimit => {
-                // Use the old count-based logic with history_limit
-                let limit = crate::settings::get_history_limit(&self.app_handle);
-                self.cleanup_by_count(limit)
-            }
-            _ => {
-                // Use time-based logic
-                self.cleanup_by_time(retention_period)
-            }
-        }
-    }
-
-    fn delete_entries_and_files(&self, entries: &[(i64, String)]) -> Result<usize> {
-        if entries.is_empty() {
-            return Ok(0);
-        }
-
         let conn = self.get_connection()?;
-        let mut deleted_count = 0;
 
-        for (id, file_name) in entries {
-            // Delete database entry
+        let expired = Self::expired_entries(&conn, Utc::now().timestamp())?;
+        for (id, file_name) in &expired {
             conn.execute(
                 "DELETE FROM transcription_history WHERE id = ?1",
                 params![id],
             )?;
-
-            // Delete WAV file
-            let file_path = self.recordings_dir.join(file_name);
-            if file_path.exists() {
-                if let Err(e) = fs::remove_file(&file_path) {
-                    error!("Failed to delete WAV file {}: {}", file_name, e);
-                } else {
-                    debug!("Deleted old WAV file: {}", file_name);
-                    deleted_count += 1;
-                }
+            self.delete_recording(file_name);
+            if let Err(e) = (HistoryUpdatePayload::Deleted { id: *id }).emit(&self.app_handle) {
+                error!("Failed to emit history-updated event: {}", e);
             }
         }
-
-        Ok(deleted_count)
-    }
-
-    fn cleanup_by_count(&self, limit: usize) -> Result<()> {
-        let conn = self.get_connection()?;
-
-        // Unsaved dictations, newest first. Transcribed files are only ever
-        // deleted explicitly, and don't count toward the limit.
-        let mut stmt = conn.prepare(
-            "SELECT id, file_name FROM transcription_history WHERE saved = 0 AND source_name IS NULL ORDER BY timestamp DESC"
-        )?;
-
-        let rows = stmt.query_map([], |row| {
-            Ok((row.get::<_, i64>("id")?, row.get::<_, String>("file_name")?))
-        })?;
-
-        let mut entries: Vec<(i64, String)> = Vec::new();
-        for row in rows {
-            entries.push(row?);
-        }
-
-        if entries.len() > limit {
-            let entries_to_delete = &entries[limit..];
-            let deleted_count = self.delete_entries_and_files(entries_to_delete)?;
-
-            if deleted_count > 0 {
-                debug!("Cleaned up {} old history entries by count", deleted_count);
-            }
+        if !expired.is_empty() {
+            debug!("Deleted {} expired history entries", expired.len());
         }
 
         Ok(())
     }
 
-    fn cleanup_by_time(
-        &self,
-        retention_period: crate::settings::RecordingRetentionPeriod,
-    ) -> Result<()> {
-        let conn = self.get_connection()?;
+    /// Runs the cleanup now and then every hour, since the app can stay open
+    /// for weeks without a dictation.
+    pub fn start_cleanup(self: &Arc<Self>) {
+        let manager = Arc::clone(self);
+        std::thread::spawn(move || loop {
+            if let Err(e) = manager.cleanup_old_entries() {
+                error!("Failed to clean up history: {}", e);
+            }
+            std::thread::sleep(CLEANUP_INTERVAL);
+        });
+    }
 
-        // Calculate cutoff timestamp (current time minus retention period)
-        let now = Utc::now().timestamp();
-        let cutoff_timestamp = match retention_period {
-            crate::settings::RecordingRetentionPeriod::Days3 => now - (3 * 24 * 60 * 60), // 3 days in seconds
-            crate::settings::RecordingRetentionPeriod::Weeks2 => now - (2 * 7 * 24 * 60 * 60), // 2 weeks in seconds
-            crate::settings::RecordingRetentionPeriod::Months3 => now - (3 * 30 * 24 * 60 * 60), // 3 months in seconds (approximate)
-            _ => unreachable!("Should not reach here"),
-        };
-
-        // Unsaved dictations older than the cutoff; transcribed files are only
-        // ever deleted explicitly.
+    /// Dictations past their week. Transcribed files are only ever deleted
+    /// explicitly.
+    fn expired_entries(conn: &Connection, now: i64) -> Result<Vec<(i64, String)>> {
         let mut stmt = conn.prepare(
-            "SELECT id, file_name FROM transcription_history WHERE saved = 0 AND source_name IS NULL AND timestamp < ?1",
+            "SELECT id, file_name FROM transcription_history
+             WHERE saved = 0 AND source_name IS NULL AND timestamp < ?1",
         )?;
+        let rows = stmt.query_map([now - KEEP_SECONDS], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
 
-        let rows = stmt.query_map(params![cutoff_timestamp], |row| {
-            Ok((row.get::<_, i64>("id")?, row.get::<_, String>("file_name")?))
-        })?;
-
-        let mut entries_to_delete: Vec<(i64, String)> = Vec::new();
-        for row in rows {
-            entries_to_delete.push(row?);
+    fn delete_recording(&self, file_name: &str) {
+        match fs::remove_file(self.recordings_dir.join(file_name)) {
+            Ok(()) => debug!("Deleted old WAV file: {}", file_name),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => error!("Failed to delete WAV file {}: {}", file_name, e),
         }
-
-        let deleted_count = self.delete_entries_and_files(&entries_to_delete)?;
-
-        if deleted_count > 0 {
-            debug!(
-                "Cleaned up {} old history entries based on retention period",
-                deleted_count
-            );
-        }
-
-        Ok(())
     }
 
     pub async fn get_history_entries(
@@ -751,7 +702,8 @@ mod tests {
                 post_process_requested BOOLEAN NOT NULL DEFAULT 0,
                 source_name TEXT,
                 language TEXT,
-                language_source TEXT
+                language_source TEXT,
+                raw_text TEXT
             );",
         )
         .expect("create transcription_history table");
@@ -841,6 +793,22 @@ mod tests {
         assert_eq!(entry.language.as_deref(), Some("de"));
         assert_eq!(entry.language_source, Some(LanguageSource::Detected));
         assert_eq!(latest("from_the_future").language_source, None);
+    }
+
+    #[test]
+    fn dictations_expire_after_a_week() {
+        let conn = setup_conn();
+        let now = 10_000_000;
+        insert_entry(&conn, now - KEEP_SECONDS - 1, "too old", None);
+        insert_entry(&conn, now - KEEP_SECONDS, "just in time", None);
+        insert_entry(&conn, now, "new", None);
+
+        let expired = HistoryManager::expired_entries(&conn, now).expect("find expired entries");
+
+        assert_eq!(
+            expired,
+            vec![(1, format!("handy-{}.wav", now - KEEP_SECONDS - 1))]
+        );
     }
 
     #[test]

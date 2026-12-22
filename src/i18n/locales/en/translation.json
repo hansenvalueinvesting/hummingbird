@@ -1016,6 +1016,13 @@
     "updating": "Updating… {{percent}}%",
     "updateFailed": "Update didn't work."
   },
+  "historyScreen": {
+    "raw": "Raw",
+    "polished": "Polished",
+    "play": "Play recording",
+    "pause": "Pause recording",
+    "noRecording": "No recording saved."
+  },
   "setup": {
     "title": "Set up {{app}}",
     "subtitle": "Everything runs on this Mac.",

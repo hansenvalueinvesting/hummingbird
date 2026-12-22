@@ -45,6 +45,7 @@ impl TranscriptionManager {
         if total == 0 {
             return Ok(Some(Transcription {
                 text: String::new(),
+                raw_text: String::new(),
                 language: None,
             }));
         }
@@ -106,6 +107,12 @@ impl TranscriptionManager {
 
         debug!("Transcribed {} chunks in the background", transcripts.len());
         let language = setup.spoken_language(agreed_language(&transcripts).as_deref());
+        let raw_text = transcripts
+            .iter()
+            .map(|t| t.text.trim())
+            .filter(|p| !p.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n\n");
         let paragraphs: Vec<String> = transcripts
             .into_iter()
             .map(|t| {
@@ -132,6 +139,7 @@ impl TranscriptionManager {
         );
         Ok(Some(Transcription {
             text: paragraphs.join("\n\n"),
+            raw_text,
             language: Some(language),
         }))
     }

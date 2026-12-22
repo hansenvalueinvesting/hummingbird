@@ -1,11 +1,11 @@
 {
-  "version": "0.1.6",
-  "notes": "Cleanup recovers by itself when its model breaks, and errors now show in the window.",
-  "pub_date": "2026-12-22T20:02:45Z",
+  "version": "0.1.7",
+  "notes": "A loading screen, and the app opens faster. Includes the cleanup fix from 0.1.6.",
+  "pub_date": "2026-12-22T20:05:15Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUNlRCc0lseWIxNmFpNlVpUjA4WGxzbEo5ckFMV2I1R3B5eGczZHNCQ1pMNlM4SlFoeGZPNFd6YTdHWVJKN2Z4YmMyRVRaT1NZWUc3VGg3bWFsSlEvOFo4ZTBoaERrZkFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTY5NzY1CWZpbGU6SHVtbWluZ2JpcmRfYWFyY2g2NC5hcHAudGFyLmd6CjhKaENHaHNKZ3NUakRDMEg5ZUhMYnY5eERaYkM2eWRSU0tzSEY4cEZ2VjFNQ1NNTytacGhPQ215cGlXeXcwOVM3ajlUNDBKdDlTRUpmaURhYXJhWkJ3PT0K",
-      "url": "https://github.com/hansenvalueinvesting/hummingbird/releases/download/v0.1.6/Hummingbird_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUNlRCc0lseWIxNlpHTHhJc2pUYlNsNThocmhXOXB5QkhZZDh5anpvSFc2K0ZEVXhjZXJtbnRraHlYV2JOWmNPMkYwcmxxQ3BONE5oRXdOWFZSTDljL1VGWUlGck5sc3dNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTY5OTE1CWZpbGU6SHVtbWluZ2JpcmRfYWFyY2g2NC5hcHAudGFyLmd6CkE1V2VOeWludTJOZHVDWFVOSWZKaCtUKzNYUXRpbVNQOWNyUjJJWmRhVkh4a3JucmRPSVpVc3ZtSTRqRmZaWlJWMGxpNnhGVnlWRHRBLzF4S0d4MkRRPT0K",
+      "url": "https://github.com/hansenvalueinvesting/hummingbird/releases/download/v0.1.7/Hummingbird_aarch64.app.tar.gz"
     }
   }
 }

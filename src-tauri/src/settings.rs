@@ -1260,6 +1260,16 @@ fn apply_settings_migrations(
         }
     }
 
+    // Shortcuts used to record which side a modifier was on (`option_left`).
+    // Either side works now.
+    for binding in settings.bindings.values_mut() {
+        let either_side = without_modifier_sides(&binding.current_binding);
+        if either_side != binding.current_binding {
+            binding.current_binding = either_side;
+            updated = true;
+        }
+    }
+
     // At least one language is always chosen, so none means never set: start
     // with all of them.
     if settings.spoken_languages.is_empty() {
@@ -1378,6 +1388,20 @@ fn apply_settings_migrations(
     }
 
     updated
+}
+
+/// "option_left+space" as "option+space". The arrow keys are plain `left` and
+/// `right`, so they stay.
+fn without_modifier_sides(binding: &str) -> String {
+    binding
+        .split('+')
+        .map(|key| {
+            key.strip_suffix("_left")
+                .or_else(|| key.strip_suffix("_right"))
+                .unwrap_or(key)
+        })
+        .collect::<Vec<_>>()
+        .join("+")
 }
 
 /// The OS's languages; empty under test so migrations are deterministic.
@@ -1898,6 +1922,15 @@ mod tests {
             "chinese_script": "traditional"
         }));
         assert_eq!(settings.chinese_script, ChineseScript::TraditionalHk);
+    }
+
+    #[test]
+    fn modifier_sides_are_dropped_from_shortcuts() {
+        assert_eq!(
+            without_modifier_sides("ctrl_right+option_left+left"),
+            "ctrl+option+left"
+        );
+        assert_eq!(without_modifier_sides("option+space"), "option+space");
     }
 
     #[test]

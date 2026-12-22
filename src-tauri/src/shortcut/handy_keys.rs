@@ -27,7 +27,7 @@
 //! polled from a dedicated recording thread. Events are emitted to the frontend
 //! via Tauri's event system.
 
-use handy_keys::{Hotkey, HotkeyId, HotkeyManager, HotkeyState, KeyboardListener};
+use handy_keys::{Hotkey, HotkeyId, HotkeyManager, HotkeyState, KeyboardListener, Modifiers};
 use log::{debug, error, info};
 use serde::Serialize;
 use specta::Type;
@@ -306,7 +306,8 @@ impl HandyKeysState {
                 listener.as_ref().and_then(|l| l.as_ref()?.try_recv())
             };
 
-            if let Some(key_event) = event {
+            if let Some(mut key_event) = event {
+                key_event.modifiers = either_side(key_event.modifiers);
                 // Convert to frontend-friendly format
                 let frontend_event = FrontendKeyEvent {
                     modifiers: modifiers_to_strings(key_event.modifiers),
@@ -373,6 +374,20 @@ impl Drop for HandyKeysState {
             }
         }
     }
+}
+
+/// Drops which side of the keyboard each modifier is on, so a shortcut
+/// recorded with one Option key also works with the other.
+fn either_side(modifiers: Modifiers) -> Modifiers {
+    [
+        Modifiers::CMD,
+        Modifiers::SHIFT,
+        Modifiers::CTRL,
+        Modifiers::OPT,
+    ]
+    .into_iter()
+    .filter(|both| modifiers.intersects(*both))
+    .fold(modifiers, |all, both| all | both)
 }
 
 /// Convert handy-keys Modifiers to a list of strings
@@ -522,4 +537,20 @@ pub fn stop_handy_keys_recording(app: AppHandle) -> Result<(), String> {
     let result = state.stop_recording();
     super::resume_all_shortcuts(&app);
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_shortcut_recorded_on_one_side_works_on_both() {
+        for pressed in [Modifiers::OPT_LEFT, Modifiers::OPT_RIGHT] {
+            let recorded = either_side(pressed | Modifiers::FN);
+            assert_eq!(recorded, Modifiers::OPT | Modifiers::FN);
+            assert!(recorded.matches(Modifiers::OPT_LEFT | Modifiers::FN));
+            assert!(recorded.matches(Modifiers::OPT_RIGHT | Modifiers::FN));
+        }
+        assert_eq!(either_side(Modifiers::empty()), Modifiers::empty());
+    }
 }

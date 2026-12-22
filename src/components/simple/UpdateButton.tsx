@@ -7,6 +7,10 @@ import { check, type Update } from "@tauri-apps/plugin-updater";
 const HOUR = 60 * 60 * 1000;
 /** The app can stay open for weeks, so it looks again now and then. */
 const CHECK_EVERY = 6 * HOUR;
+/** "Up to date" is only true right after looking, so it doesn't stay. */
+const SHOW_CURRENT_FOR = 5 * 1000;
+/** Without a limit, a stalled connection would block every later check. */
+const CHECK_TIMEOUT = 15 * 1000;
 
 type Status =
   | "idle"
@@ -32,7 +36,7 @@ export const UpdateButton: React.FC = () => {
     lastCheck.current = Date.now();
     if (asked) setStatus("checking");
     try {
-      const found = await check();
+      const found = await check({ timeout: CHECK_TIMEOUT });
       setUpdate(found);
       setStatus(asked && !found ? "current" : "idle");
     } catch (e) {
@@ -57,6 +61,12 @@ export const UpdateButton: React.FC = () => {
       window.removeEventListener("focus", onFocus);
     };
   }, [look]);
+
+  useEffect(() => {
+    if (status !== "current") return;
+    const timer = setTimeout(() => setStatus("idle"), SHOW_CURRENT_FOR);
+    return () => clearTimeout(timer);
+  }, [status]);
 
   const install = async () => {
     if (!update || busy.current) return;

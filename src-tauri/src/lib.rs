@@ -28,6 +28,8 @@ mod secure_input;
 mod settings;
 mod shortcut;
 mod signal_handle;
+#[cfg(target_os = "macos")]
+mod stale_permissions;
 mod system_languages;
 mod transcription_coordinator;
 mod transcription_hook;
@@ -1024,6 +1026,10 @@ pub fn run(cli_args: CliArgs) {
             WEBVIEW_LOG_STREAMING.store(settings.debug_mode, Ordering::Relaxed);
             let app_handle = app.handle().clone();
             app.manage(TranscriptionCoordinator::new(app_handle.clone()));
+
+            // Before anything asks for a permission.
+            #[cfg(target_os = "macos")]
+            stale_permissions::clear_after_update(&app_handle);
 
             initialize_core_logic(&app_handle);
 

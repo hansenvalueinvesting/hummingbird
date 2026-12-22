@@ -1443,7 +1443,6 @@ fn self_update_possible() -> bool {
 }
 
 #[cfg(not(target_os = "linux"))]
-#[allow(dead_code)]
 fn self_update_possible() -> bool {
     true
 }
@@ -1453,9 +1452,11 @@ fn self_update_possible() -> bool {
 /// can't work against an immutable /nix/store install — or when this build
 /// cannot install its own update (see `linux_self_update_possible`).
 pub fn update_checks_forced_disabled() -> bool {
-    // This app has no update feed yet, and Handy's would replace it with Handy.
-    // Restore upstream's check here once `tauri.conf.json` names our own feed.
-    true
+    use std::sync::OnceLock;
+    static IS_UPDATER_DISABLED: OnceLock<bool> = OnceLock::new();
+    *IS_UPDATER_DISABLED.get_or_init(|| {
+        crate::utils::env_flag_enabled("HANDY_DISABLE_UPDATER") || !self_update_possible()
+    })
 }
 
 /// Effective updater state: the user's stored preference, overridden to `false`

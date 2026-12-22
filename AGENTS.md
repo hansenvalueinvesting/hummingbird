@@ -7,7 +7,7 @@ Hummingbird is a modified version of Handy. The notes below come from Handy and 
 - The window is `src/components/simple/`: a setup screen and one settings screen. Handy's other screens are gone.
 - Both models are built in. `src-tauri/src/cleanup.rs` picks them and runs text cleanup on every dictation through a bundled `llama-server` (`scripts/build-llama-server.sh`).
 - The cleanup prompt is `cleanup-eval/prompt.json`; score changes with `cleanup-eval/run.py`.
-- The menu bar icon has no menu; clicking it opens the window. There is no updater.
+- The menu bar icon has no menu; clicking it opens the window. Updates: `UpdateButton.tsx`, `stale_permissions.rs` and `scripts/publish-update.sh` (see the README).
 - Handy's name, logo and artwork may not be used here.
 
 ## Development Commands

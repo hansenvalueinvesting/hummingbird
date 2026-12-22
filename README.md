@@ -4,7 +4,7 @@
 
 Dictation for the Mac that cleans up what you say. Hold a shortcut, talk, let go, and tidy text is pasted where your cursor is. "Um, let's meet Tuesday, no wait, Wednesday" becomes "Let's meet Wednesday."
 
-Free, open source, and no usage limit. Speech recognition and cleanup both run on your Mac; the internet is only used to download the two models the first time.
+Free, open source, and no usage limit. Speech recognition and cleanup both run on your Mac; the internet is only used to download the two models the first time and to look for updates on GitHub.
 
 ## Download
 
@@ -15,6 +15,17 @@ The app isn't registered with Apple, so macOS blocks it the first time. Open it 
 ## Settings
 
 There are two: the shortcut (Option+Space to start with) and the languages you speak (all of them to start with). The window also shows which speech and cleanup models are in use.
+
+## Updates
+
+The settings window shows an **Update** button when there is a new version. macOS treats each version as a new app, so it asks for the microphone and Accessibility again.
+
+To release one:
+
+1. Raise `version` in `src-tauri/tauri.conf.json` and `package.json`, commit, and push a tag like `v0.1.1`. GitHub builds it and adds it to Releases.
+2. Run `scripts/publish-update.sh 0.1.1 "What changed"`, then commit and push `latest.json`. Installed apps see the update from then on.
+
+Step 2 needs the signing key at `~/.tauri/hummingbird.key`. Without that key, installed apps refuse updates.
 
 ## Building
 

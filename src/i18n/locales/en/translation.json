@@ -1006,7 +1006,15 @@
     "speechModel": "Speech model",
     "cleanupModel": "Cleanup model",
     "languages": "Languages",
-    "languagesHint": "Click any you don't speak to remove it."
+    "languagesHint": "Click any you don't speak to remove it.",
+    "version": "Version {{version}}",
+    "checkForUpdates": "Check for updates",
+    "checking": "Checking…",
+    "upToDate": "Up to date",
+    "checkFailed": "Couldn't check. Try again",
+    "update": "Update to {{version}}",
+    "updating": "Updating… {{percent}}%",
+    "updateFailed": "Update didn't work."
   },
   "setup": {
     "title": "Set up {{app}}",

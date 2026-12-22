@@ -25,11 +25,17 @@ jobs:
           curl -fL --retry 3 -o src-tauri/resources/models/silero-vad-v6.2-F32.gguf \
             https://huggingface.co/handy-computer/silero-vad-v6.2-gguf/resolve/main/silero-vad-v6.2-F32.gguf
       - run: scripts/build-llama-server.sh
-      - run: bun run tauri build --bundles dmg
+      - run: bun run tauri build --bundles app,dmg
+      - name: Pack the app for updates
+        # No ._ files: the updater would unpack them into the app.
+        run: |
+          COPYFILE_DISABLE=1 tar -czf Hummingbird_aarch64.app.tar.gz \
+            -C src-tauri/target/release/bundle/macos Hummingbird.app
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" src-tauri/target/release/bundle/dmg/*.dmg \
+            Hummingbird_aarch64.app.tar.gz \
             --title "Hummingbird $GITHUB_REF_NAME" \
             --notes "For Macs with Apple silicon. macOS blocks it the first time: open it once, then System Settings > Privacy & Security > Open Anyway."

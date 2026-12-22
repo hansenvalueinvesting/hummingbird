@@ -10,6 +10,7 @@ import { languageName, languagesOf } from "@/lib/constants/languages";
 import { HummingbirdMark } from "./HummingbirdMark";
 import { CLEANUP_MODEL, SPEECH_MODEL } from "./builtinModels";
 import { PillRow, type PillOption } from "./PillRow";
+import { UpdateButton } from "./UpdateButton";
 
 const pill = ({ id, name }: { id: string; name: string }): PillOption => ({
   id,
@@ -66,7 +67,10 @@ export const SimpleSettings: React.FC = () => {
           selected={[CLEANUP_MODEL.id]}
         />
       </div>
-      <p className="text-xs text-ink-3">{t("simpleSettings.privacy")}</p>
+      <footer className="flex min-h-6 items-center justify-between gap-4">
+        <p className="text-xs text-ink-3">{t("simpleSettings.privacy")}</p>
+        <UpdateButton />
+      </footer>
     </main>
   );
 };

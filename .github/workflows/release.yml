@@ -1,0 +1,35 @@
+name: Release
+
+# Pushing a tag like v0.1.0 builds the disk image and publishes it.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  mac:
+    runs-on: macos-15
+    env:
+      CMAKE_POLICY_VERSION_MINIMUM: "3.5"
+      HANDY_FORCE_AI_STUB: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - run: rustup toolchain install stable --profile minimal
+      - run: bun install --frozen-lockfile
+      - name: Voice detection model
+        run: |
+          mkdir -p src-tauri/resources/models
+          curl -fL --retry 3 -o src-tauri/resources/models/silero-vad-v6.2-F32.gguf \
+            https://huggingface.co/handy-computer/silero-vad-v6.2-gguf/resolve/main/silero-vad-v6.2-F32.gguf
+      - run: scripts/build-llama-server.sh
+      - run: bun run tauri build --bundles dmg
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" src-tauri/target/release/bundle/dmg/*.dmg \
+            --title "Hummingbird $GITHUB_REF_NAME" \
+            --notes "For Macs with Apple silicon. macOS blocks it the first time: open it once, then System Settings > Privacy & Security > Open Anyway."

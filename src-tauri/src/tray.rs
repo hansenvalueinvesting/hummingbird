@@ -1,4 +1,4 @@
-//! Menu bar icon. It has no menu: clicking it opens the window.
+//! Menu bar icon, with a small fixed menu (see [`build_menu`]).
 //!
 //! The icon is driven by a single *desired* path that callers update through
 //! [`set_tray_state`] and [`refresh_tray_icon`]. Each call records intent and
@@ -14,11 +14,13 @@
 
 use crate::notices;
 use crate::settings;
+use crate::tray_i18n::get_tray_translations;
 use log::{debug, error, info, trace, warn};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 use tauri::image::Image;
+use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIcon;
 use tauri::{AppHandle, Manager, Theme};
 
@@ -325,20 +327,29 @@ fn load_tray_icon(resolved_icon_path: tauri::Result<PathBuf>) -> tauri::Result<I
     Image::from_path(&resolved_icon_path).map(Image::to_owned)
 }
 
-pub fn tray_tooltip() -> String {
-    version_label()
+/// The app's name and version, like "Hummingbird 0.1.1".
+pub fn version_label(app: &AppHandle) -> String {
+    let version = &app.package_info().version;
+    let dev = if cfg!(debug_assertions) { " (Dev)" } else { "" };
+    format!("{} {version}{dev}", crate::utils::APP_NAME)
 }
 
-fn version_label() -> String {
-    if cfg!(debug_assertions) {
-        format!(
-            "{} v{} (Dev)",
-            crate::utils::APP_NAME,
-            env!("CARGO_PKG_VERSION")
-        )
-    } else {
-        format!("{} v{}", crate::utils::APP_NAME, env!("CARGO_PKG_VERSION"))
-    }
+pub const MENU_SETTINGS: &str = "settings";
+pub const MENU_QUIT: &str = "quit";
+
+/// The menu a click on the icon opens: the version, the window, and quitting.
+/// It never changes while the app runs.
+pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let strings = get_tray_translations(Some(settings::get_settings(app).app_language));
+    Menu::with_items(
+        app,
+        &[
+            &MenuItem::new(app, version_label(app), false, None::<&str>)?,
+            &PredefinedMenuItem::separator(app)?,
+            &MenuItem::with_id(app, MENU_SETTINGS, strings.settings, true, None::<&str>)?,
+            &MenuItem::with_id(app, MENU_QUIT, strings.quit, true, Some("Cmd+Q"))?,
+        ],
+    )
 }
 
 /// Whether Handy shows a tray (menu bar) icon: the setting is on and `--no-tray`

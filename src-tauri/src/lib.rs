@@ -34,7 +34,7 @@ mod system_languages;
 mod transcription_coordinator;
 mod transcription_hook;
 mod tray;
-// Unused without a tray menu; kept, with its generated strings, for upstream merges.
+// The menu uses only two of the generated strings.
 #[allow(dead_code)]
 mod tray_i18n;
 mod utils;
@@ -263,20 +263,17 @@ fn initialize_core_logic(app_handle: &AppHandle) {
             )
             .unwrap(),
         )
-        .tooltip(tray::tray_tooltip())
+        .tooltip(tray::version_label(app_handle))
         .icon_as_template(true);
 
-    // No menu: a click opens the window, which is where everything is.
+    let menu = tray::build_menu(app_handle).expect("Failed to build the menu bar menu");
     let tray = tray_builder
-        .on_tray_icon_event(|tray, event| {
-            use tauri::tray::{MouseButtonState, TrayIconEvent};
-            if let TrayIconEvent::Click {
-                button_state: MouseButtonState::Up,
-                ..
-            } = event
-            {
-                show_main_window(tray.app_handle());
-            }
+        .menu(&menu)
+        .show_menu_on_left_click(true)
+        .on_menu_event(|app, event| match event.id.as_ref() {
+            tray::MENU_SETTINGS => show_main_window(app),
+            tray::MENU_QUIT => app.exit(0),
+            _ => {}
         })
         .build(app_handle)
         .unwrap();

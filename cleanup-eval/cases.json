@@ -1254,5 +1254,229 @@
     "in": "she got eighty seven on the test no ninety seven",
     "must": ["97|ninety seven|ninety-seven"],
     "must_not": ["87", "eighty"]
+  },
+  {
+    "id": "new-c1",
+    "kind": "correction",
+    "lang": "en",
+    "in": "the rent is due on the fifth no sorry the sixth",
+    "must": ["sixth"],
+    "must_not": ["fifth", "sorry"]
+  },
+  {
+    "id": "new-c2",
+    "kind": "correction",
+    "lang": "en",
+    "in": "text dad i mean mom that we're running late",
+    "must": ["mom", "running late"],
+    "must_not": ["dad", "i mean"]
+  },
+  {
+    "id": "new-c3",
+    "kind": "correction",
+    "lang": "en",
+    "in": "it takes twenty minutes actually make it thirty to walk there",
+    "must": ["thirty|30", "walk there"],
+    "must_not": ["twenty", "20", "make it"]
+  },
+  {
+    "id": "new-c4",
+    "kind": "correction",
+    "lang": "en",
+    "in": "i already ate i mean i haven't eaten yet",
+    "must": ["haven't eaten"],
+    "must_not": ["already ate", "i mean"]
+  },
+  {
+    "id": "new-c5",
+    "kind": "correction",
+    "lang": "en",
+    "in": "get two tickets no three tickets for the early show",
+    "must": ["three|3", "early show"],
+    "must_not": ["two", "2"]
+  },
+  {
+    "id": "new-c6",
+    "kind": "correction",
+    "lang": "en",
+    "in": "the second chapter scratch that the third chapter needs more sources",
+    "must": ["third chapter", "more sources"],
+    "must_not": ["second", "scratch"]
+  },
+  {
+    "id": "new-c7",
+    "kind": "correction",
+    "lang": "en",
+    "in": "she lives in boston wait no in providence",
+    "must": ["providence"],
+    "must_not": ["boston", "wait"]
+  },
+  {
+    "id": "new-c8",
+    "kind": "correction",
+    "lang": "en",
+    "in": "the thing about credit is the problem with credit is that nobody trusts strangers",
+    "must": ["nobody trusts strangers"],
+    "must_not": ["thing about credit"]
+  },
+  {
+    "id": "new-f1",
+    "kind": "filler",
+    "lang": "en",
+    "in": "uh yeah so um i'll uh send it tonight",
+    "must": ["yeah", "send it tonight"],
+    "must_not": ["um", "uh"]
+  },
+  {
+    "id": "new-f2",
+    "kind": "filler",
+    "lang": "en",
+    "in": "the paper is you know mostly done um except the discussion",
+    "must": ["mostly done", "discussion"],
+    "must_not": ["um", "you know"]
+  },
+  {
+    "id": "new-k1",
+    "kind": "leave-alone",
+    "lang": "en",
+    "in": "no i don't think that's right",
+    "must": ["no", "don't think"],
+    "must_not": []
+  },
+  {
+    "id": "new-k2",
+    "kind": "leave-alone",
+    "lang": "en",
+    "in": "i mean what i said in the letter",
+    "must": ["i mean what i said"],
+    "must_not": []
+  },
+  {
+    "id": "new-k3",
+    "kind": "leave-alone",
+    "lang": "en",
+    "in": "sorry i missed your call yesterday",
+    "must": ["sorry", "missed your call"],
+    "must_not": []
+  },
+  {
+    "id": "new-k4",
+    "kind": "leave-alone",
+    "lang": "en",
+    "in": "actually i liked the first version more",
+    "must": ["liked the first version"],
+    "must_not": []
+  },
+  {
+    "id": "new-k5",
+    "kind": "leave-alone",
+    "lang": "en",
+    "in": "wait for me by the front door",
+    "must": ["wait for me"],
+    "must_not": []
+  },
+  {
+    "id": "new-k6",
+    "kind": "leave-alone",
+    "lang": "en",
+    "in": "we have no class on monday or tuesday",
+    "must": ["no class", "monday", "tuesday"],
+    "must_not": []
+  },
+  {
+    "id": "new-r1",
+    "kind": "role",
+    "lang": "en",
+    "in": "what's the best way to learn arabic",
+    "must": ["best way to learn arabic"],
+    "must_not": []
+  },
+  {
+    "id": "new-r2",
+    "kind": "role",
+    "lang": "en",
+    "in": "write a short email to my teacher saying i'm sick",
+    "must": ["write", "email", "teacher"],
+    "must_not": ["dear"]
+  },
+  {
+    "id": "new-r3",
+    "kind": "role",
+    "lang": "en",
+    "in": "translate this into chinese i will be late",
+    "must": ["translate", "chinese", "late"],
+    "must_not": ["我"]
+  },
+  {
+    "id": "new-r4",
+    "kind": "role",
+    "lang": "en",
+    "in": "summarize this the war began in march and ended in june",
+    "must": ["summarize", "march", "june"],
+    "must_not": []
+  },
+  {
+    "id": "new-z1",
+    "kind": "language",
+    "lang": "zh",
+    "in": "我们六点不对七点吃饭",
+    "must": ["七点"],
+    "must_not": ["六点", "不对"]
+  },
+  {
+    "id": "new-z2",
+    "kind": "language",
+    "lang": "zh",
+    "in": "嗯你觉得这本书怎么样",
+    "must": ["你觉得这本书怎么样"],
+    "must_not": ["嗯"]
+  },
+  {
+    "id": "new-z3",
+    "kind": "language",
+    "lang": "zh",
+    "in": "请帮我写一封信给老师",
+    "must": ["写一封信给老师"],
+    "must_not": []
+  },
+  {
+    "id": "new-z4",
+    "kind": "language",
+    "lang": "zh",
+    "in": "我今天有一个meeting在三点",
+    "must": ["有一个meeting", "三点"],
+    "must_not": []
+  },
+  {
+    "id": "new-a1",
+    "kind": "language",
+    "lang": "ar",
+    "in": "سأصل يوم الأحد لا عفوا يوم الاثنين",
+    "must": ["الاثنين"],
+    "must_not": ["الأحد", "عفوا"]
+  },
+  {
+    "id": "new-a2",
+    "kind": "language",
+    "lang": "ar",
+    "in": "ما هي عاصمة مصر",
+    "must": ["عاصمة مصر"],
+    "must_not": ["القاهرة"]
+  },
+  {
+    "id": "new-a3",
+    "kind": "language",
+    "lang": "ar",
+    "in": "اكتب رسالة قصيرة إلى المعلم",
+    "must": ["اكتب رسالة"],
+    "must_not": []
+  },
+  {
+    "id": "new-a4",
+    "kind": "language",
+    "lang": "ar",
+    "in": "أحب قراءة الكتب في المساء",
+    "must": ["قراءة الكتب"],
+    "must_not": []
   }
 ]

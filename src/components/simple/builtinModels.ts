@@ -7,6 +7,6 @@ export const SPEECH_MODEL = {
 
 export const CLEANUP_MODEL = {
   id: "cleanup-model",
-  name: "Qwen3.5 4B",
-  bytes: 2_740_937_888,
+  name: "Qwen3.5 2B",
+  bytes: 1_280_835_840,
 };

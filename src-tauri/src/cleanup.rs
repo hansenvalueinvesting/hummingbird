@@ -49,9 +49,9 @@ pub struct ModelFile {
 }
 
 pub const MODEL: ModelFile = ModelFile {
-    repo_id: "unsloth/Qwen3.5-4B-GGUF",
-    revision: "e87f176479d0855a907a41277aca2f8ee7a09523",
-    filename: "Qwen3.5-4B-Q4_K_M.gguf",
+    repo_id: "unsloth/Qwen3.5-2B-GGUF",
+    revision: "f6d5376be1edb4d416d56da11e5397a961aca8ae",
+    filename: "Qwen3.5-2B-Q4_K_M.gguf",
 };
 
 /// Prompt, input and output share this many tokens.
@@ -217,6 +217,9 @@ impl Cleanup {
         };
         if !keeps_meaning(transcript, &cleaned) {
             bail!("the model changed too much");
+        }
+        if !keeps_corrections(transcript, &cleaned) {
+            bail!("the model dropped a correction");
         }
         debug!("Cleaned in {:?}", started.elapsed());
         Ok(cleaned)
@@ -499,9 +502,97 @@ fn keeps_meaning(transcript: &str, cleaned: &str) -> bool {
     kept * 10 >= after.len() * 6 || after.len() - kept <= 1
 }
 
+/// How people take something back, in the languages where the model has been
+/// seen to keep the mistake and drop what replaced it.
+const CORRECTIONS: [[&str; 2]; 14] = [
+    ["i", "mean"],
+    ["no", "sorry"],
+    ["no", "wait"],
+    ["wait", "no"],
+    ["wait", "sorry"],
+    ["actually", "no"],
+    ["scratch", "that"],
+    ["make", "that"],
+    ["make", "it"],
+    ["no", "perdón"],
+    ["non", "pardon"],
+    ["nein", "entschuldigung"],
+    ["no", "scusa"],
+    ["não", "desculpa"],
+];
+
+/// Whether what the speaker corrected themselves to is still there: "at four no
+/// sorry four thirty" must not become "at four". Looks at the first two words
+/// after each correction that weren't said before it.
+fn keeps_corrections(transcript: &str, cleaned: &str) -> bool {
+    const FILLER: [&str; 6] = ["um", "uh", "er", "like", "you", "know"];
+    let before = words(transcript);
+    let after = words(cleaned);
+    let has_digits = |text: &str| text.chars().any(char::is_numeric);
+    // "fifteen" may have become "15".
+    let new_digits = has_digits(cleaned) && !has_digits(transcript);
+    let in_correction = |i: usize| {
+        CORRECTIONS
+            .iter()
+            .any(|c| before[i..].starts_with(&c.map(String::from)))
+    };
+    (0..before.len()).filter(|&i| in_correction(i)).all(|i| {
+        let said = &before[..i + 2];
+        let mut replacement = (i + 2..before.len())
+            .filter(|&j| !said.contains(&before[j]) && !FILLER.contains(&before[j].as_str()))
+            .take(2);
+        // Taken back in turn: the next correction is checked by itself.
+        let end = replacement.clone().last().unwrap_or(i);
+        (i + 1..=end + 1).any(|j| j < before.len() && in_correction(j))
+            || replacement.all(|j| new_digits || after.contains(&before[j]))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_dropped_correction_is_noticed() {
+        for (before, after) in [
+            (
+                "the call is at four no sorry four thirty",
+                "The call is at four.",
+            ),
+            ("i already ate i mean i haven't eaten yet", "I already ate."),
+            (
+                "she sold i mean she bought the house in june",
+                "She sold the house in June.",
+            ),
+            (
+                "on se voit lundi non pardon mardi à dix heures",
+                "On se voit lundi.",
+            ),
+        ] {
+            assert!(!keeps_corrections(before, after), "{before} -> {after}");
+        }
+        for (before, after) in [
+            (
+                "the call is at four no sorry four thirty",
+                "The call is at 4:30.",
+            ),
+            (
+                "send it on monday no wait tuesday no sorry thursday",
+                "Send it on Thursday.",
+            ),
+            (
+                "order twelve chairs actually make that fifteen",
+                "Order twelve chairs, actually make that fifteen.",
+            ),
+            (
+                "i mean it when i say i like it",
+                "I mean it when I say I like it.",
+            ),
+            ("um yeah that works", "Yeah, that works."),
+        ] {
+            assert!(keeps_corrections(before, after), "{before} -> {after}");
+        }
+    }
 
     #[test]
     fn prompt_file_loads() {

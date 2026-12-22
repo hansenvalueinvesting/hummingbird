@@ -1,11 +1,11 @@
 {
-  "version": "0.1.4",
-  "notes": "Pasting works in apps that are slow to respond, and \"Up to date\" no longer stays on the update button.",
-  "pub_date": "2026-12-22T16:42:54Z",
+  "version": "0.1.5",
+  "notes": "New speech and cleanup models: more accurate, and now with Arabic, Chinese, Japanese, Korean and Vietnamese. Russian, Ukrainian, Swedish and 13 other languages are no longer supported. The first launch downloads 4.4 GB before you can dictate.",
+  "pub_date": "2026-12-22T17:17:05Z",
   "platforms": {
     "darwin-aarch64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUNlRCc0lseWIxNmJkNkREbWY0akJIdGFjZzZmbVg3dzNUUGlrOXFlZ2JGYmNYajZxazdvejRIOUdIWk8vWDY1NFg0dk5GaUFVQ0VhRkRFcCtnWjA2SENKV00xZlRISWc4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTU3NzczCWZpbGU6SHVtbWluZ2JpcmRfYWFyY2g2NC5hcHAudGFyLmd6CnZyQ2NXd3N0YnB6dE1FcUZQUDVNMTdJcjBlSFJERU96NXppUmFsdWV1WWcycitJQXpDVWRXRUFCdlBmYlpMUjJzY3hTb3had3JFZ2NqdnVWdnErb0JRPT0K",
-      "url": "https://github.com/hansenvalueinvesting/hummingbird/releases/download/v0.1.4/Hummingbird_aarch64.app.tar.gz"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUNlRCc0lseWIxNmVxaGFrR2RCOVhiZ3ZLQkVHTWNFSlJQT3o4L1VHSWNSaTN4WXNSeG1ZdEVWUmlVV2Zmb3RmRDliL0hZamo2SXE5Q05mRktLUytWRzgwbjdQcVVqandBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk3OTU5ODI1CWZpbGU6SHVtbWluZ2JpcmRfYWFyY2g2NC5hcHAudGFyLmd6CjBiYnRkM3lVUS85cWlDMGxuVGlGL2I1cDhjZVNYNWlWb3dsZElPaEpqd1RlR09CcmNjN2NKeFhzMk0yeGZ1b3lUZnUzN3pMdXFYS1o2VUhiN1VYWERBPT0K",
+      "url": "https://github.com/hansenvalueinvesting/hummingbird/releases/download/v0.1.5/Hummingbird_aarch64.app.tar.gz"
     }
   }
 }

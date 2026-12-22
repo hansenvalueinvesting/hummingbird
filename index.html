@@ -4,9 +4,73 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Hummingbird</title>
+    <!-- The loading screen. It's all in this file so it shows before any other
+         file has loaded; App.tsx removes it once there's a screen to show.
+         Colors as in src/styles/theme.css. -->
+    <style>
+      #loading {
+        --back: #fbfbfb;
+        --bird: #3d9a94;
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: grid;
+        place-items: center;
+        background: var(--back);
+        color: var(--bird);
+        transition: opacity 180ms ease-out;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) #loading {
+          --back: #2c2b29;
+          --bird: #62bdb5;
+        }
+      }
+      :root[data-theme="dark"] #loading {
+        --back: #2c2b29;
+        --bird: #62bdb5;
+      }
+      #loading.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #loading svg {
+        height: 72px;
+        animation: hover 1.6s ease-in-out infinite;
+      }
+      @keyframes hover {
+        50% {
+          transform: translateY(-8px);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #loading svg {
+          animation: none;
+        }
+      }
+    </style>
+    <script>
+      // The chosen theme, as in src/lib/utils/theme.ts, before the first paint.
+      try {
+        const theme = localStorage.getItem("handy.theme");
+        if (theme === "light" || theme === "dark")
+          document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
   </head>
 
   <body>
+    <div id="loading" role="status" aria-label="Hummingbird">
+      <!-- docs/mark.svg -->
+      <svg viewBox="90 90 860 780" fill="currentColor" aria-hidden="true">
+        <path
+          d="M934 326L704 366C690 300 600 276 545 326C500 368 505 430 470 500C425 590 345 690 250 850C470 740 690 640 706 424Z"
+        />
+        <path
+          d="M480 440C330 440 170 330 110 130C310 150 450 210 530 300C500 340 488 390 480 440Z"
+        />
+      </svg>
+    </div>
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

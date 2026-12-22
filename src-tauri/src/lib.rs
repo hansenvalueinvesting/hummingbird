@@ -61,10 +61,12 @@ use managers::transcription::TranscriptionManager;
 use managers::transcription_jobs::TranscriptionJobManager;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 use tauri::image::Image;
 pub use transcription_coordinator::TranscriptionCoordinator;
 
 use tauri::tray::TrayIconBuilder;
+use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_autostart::MacosLauncher;
 use tauri_plugin_log::{Builder as LogBuilder, RotationStrategy, Target, TargetKind};
@@ -115,6 +117,53 @@ fn build_console_filter() -> env_filter::Filter {
     }
 
     builder.build()
+}
+
+/// How long a launch waits for the page before showing the window without it.
+const PAGE_LOAD_LIMIT: Duration = Duration::from_secs(3);
+
+/// The first showing of the window. The page can't load until `setup` is over,
+/// so a window shown then would be blank; it waits for its loading screen.
+#[derive(Default)]
+struct FirstShow {
+    page_loaded: AtomicBool,
+    wanted: AtomicBool,
+}
+
+impl FirstShow {
+    /// Show the window now if its page is there, or else when it is.
+    fn request(app: &AppHandle) {
+        let state = app.state::<FirstShow>();
+        state.wanted.store(true, Ordering::SeqCst);
+        if state.page_loaded.load(Ordering::SeqCst) {
+            Self::show(app);
+            return;
+        }
+        let app = app.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(PAGE_LOAD_LIMIT);
+            let handle = app.clone();
+            let _ = app.run_on_main_thread(move || Self::show(&handle));
+        });
+    }
+
+    fn page_loaded(app: &AppHandle) {
+        app.state::<FirstShow>()
+            .page_loaded
+            .store(true, Ordering::SeqCst);
+        Self::show(app);
+    }
+
+    /// Once: a page that loads again later must not reopen a closed window.
+    fn show(app: &AppHandle) {
+        if app
+            .state::<FirstShow>()
+            .wanted
+            .swap(false, Ordering::SeqCst)
+        {
+            show_main_window(app);
+        }
+    }
 }
 
 fn show_main_window(app: &AppHandle) {
@@ -293,11 +342,13 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     }
 
     // Apply the autostart preference (SMAppService login item on macOS 13+,
-    // tauri-plugin-autostart elsewhere)
-    autostart::apply_autostart(
-        app_handle,
-        settings::get_settings(app_handle).autostart_enabled,
-    );
+    // tauri-plugin-autostart elsewhere). Off the main thread: macOS can take
+    // over a second to answer, and the window can't draw meanwhile.
+    let autostart_app = app_handle.clone();
+    std::thread::spawn(move || {
+        let enabled = settings::get_settings(&autostart_app).autostart_enabled;
+        autostart::apply_autostart(&autostart_app, enabled);
+    });
 
     // Create the recording overlay window (hidden by default)
     utils::create_recording_overlay(app_handle);
@@ -942,6 +993,8 @@ pub fn run(cli_args: CliArgs) {
                 return Ok(());
             }
 
+            app.manage(FirstShow::default());
+
             // Create main window programmatically so we can set data_directory
             // for portable mode (redirects WebView2 cache to portable Data dir)
             let mut win_builder =
@@ -951,7 +1004,14 @@ pub fn run(cli_args: CliArgs) {
                     .min_inner_size(utils::MAIN_WINDOW_SIZE.0, utils::MAIN_WINDOW_SIZE.1)
                     .resizable(true)
                     .maximizable(true)
-                    .visible(false);
+                    .visible(false)
+                    // `Started` is when the page's content arrives, and its
+                    // loading screen needs nothing else.
+                    .on_page_load(|window, payload| {
+                        if payload.event() == PageLoadEvent::Started {
+                            FirstShow::page_loaded(window.app_handle());
+                        }
+                    });
 
             if let Some(data_dir) = portable::data_dir() {
                 win_builder = win_builder.data_directory(data_dir.join("webview"));
@@ -1011,6 +1071,27 @@ pub fn run(cli_args: CliArgs) {
             #[cfg(any(target_os = "windows", target_os = "macos"))]
             shortcut::apply_window_theme(app.handle(), settings.theme);
 
+            // The page's own background (src/styles/theme.css), so the window
+            // isn't white until the page has loaded.
+            #[cfg(target_os = "macos")]
+            {
+                let dark = match settings.theme {
+                    settings::Theme::Dark => true,
+                    settings::Theme::Light => false,
+                    settings::Theme::System => {
+                        matches!(main_window.theme(), Ok(tauri::Theme::Dark))
+                    }
+                };
+                let color = if dark {
+                    tauri::window::Color(0x2c, 0x2b, 0x29, 0xff)
+                } else {
+                    tauri::window::Color(0xfb, 0xfb, 0xfb, 0xff)
+                };
+                if let Err(e) = main_window.set_background_color(Some(color)) {
+                    log::warn!("Failed to set the window background: {e}");
+                }
+            }
+
             // CLI --debug flag overrides debug_mode and log level (runtime-only, not persisted)
             if cli_args.debug {
                 settings.debug_mode = true;
@@ -1068,7 +1149,7 @@ pub fn run(cli_args: CliArgs) {
             // Permission onboarding always opens the window.
             let should_force_show = should_force_show_permissions_window(&app_handle);
             if should_force_show || !tray::starts_hidden(&settings, &cli_args) {
-                show_main_window(&app_handle);
+                FirstShow::request(&app_handle);
             }
 
             // Handy wasn't running, so no single-instance callback handles this flag; do it here (#2554).

@@ -32,6 +32,14 @@ const needsSetup = async (): Promise<boolean> => {
   return !(models.speech && models.cleanup && accessibility && microphone);
 };
 
+/** The loading screen is in index.html, so it shows before this code loads. */
+const hideLoadingScreen = () => {
+  const loading = document.getElementById("loading");
+  if (!loading) return;
+  loading.classList.add("done");
+  setTimeout(() => loading.remove(), 200);
+};
+
 const CornerButton: React.FC<{
   icon: LucideIcon;
   label: string;
@@ -67,6 +75,10 @@ function App() {
         if (setup) commands.showMainWindowCommand();
       });
   }, []);
+
+  useEffect(() => {
+    if (screen !== null) hideLoadingScreen();
+  }, [screen]);
 
   useEffect(() => {
     initializeRTL(i18n.language);

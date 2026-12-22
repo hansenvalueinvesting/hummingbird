@@ -1,6 +1,6 @@
 {
   "tray": {
-    "settings": "Settings...",
+    "openApp": "Open App",
     "checkUpdates": "Check for Updates...",
     "copyLastTranscript": "Copy Last Transcript",
     "unloadModel": "Unload Model",
@@ -1022,6 +1022,17 @@
     "play": "Play recording",
     "pause": "Pause recording",
     "noRecording": "No recording saved."
+  },
+  "statsScreen": {
+    "title": "Statistics",
+    "words": "Words transcribed",
+    "recordings": "Recordings",
+    "wordsPerDay": "Words per day",
+    "day": "{{date}}: {{words}}",
+    "wordCount_one": "{{formatted}} word",
+    "wordCount_other": "{{formatted}} words",
+    "less": "Less",
+    "more": "More"
   },
   "setup": {
     "title": "Set up {{app}}",

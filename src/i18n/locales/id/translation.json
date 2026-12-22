@@ -1,6 +1,6 @@
 {
   "tray": {
-    "settings": "Pengaturan...",
+    "openApp": "Buka Aplikasi",
     "checkUpdates": "Periksa Pembaruan...",
     "copyLastTranscript": "Salin Transkripsi Terakhir",
     "unloadModel": "Keluarkan Model dari Memori",

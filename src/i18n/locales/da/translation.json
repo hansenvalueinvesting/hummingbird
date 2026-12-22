@@ -1,6 +1,6 @@
 {
   "tray": {
-    "settings": "Indstillinger...",
+    "openApp": "Åbn app",
     "checkUpdates": "Tjek for opdateringer...",
     "copyLastTranscript": "Kopiér seneste transskription",
     "unloadModel": "Frigør model",

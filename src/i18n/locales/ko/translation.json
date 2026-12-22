@@ -1,6 +1,6 @@
 {
   "tray": {
-    "settings": "설정...",
+    "openApp": "앱 열기",
     "checkUpdates": "업데이트 확인...",
     "copyLastTranscript": "마지막 녹음 내용 복사",
     "unloadModel": "모델 언로드",

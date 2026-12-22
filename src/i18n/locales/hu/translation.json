@@ -1,6 +1,6 @@
 {
   "tray": {
-    "settings": "Beállítások...",
+    "openApp": "Alkalmazás megnyitása",
     "checkUpdates": "Frissítések keresése...",
     "copyLastTranscript": "Utolsó átirat másolása",
     "unloadModel": "Modell eltávolítása a memóriából",

@@ -39,6 +39,7 @@ mod tray;
 mod tray_i18n;
 mod utils;
 pub mod webkit_renderer;
+mod word_counter;
 
 pub use cli::CliArgs;
 #[cfg(debug_assertions)]
@@ -225,6 +226,8 @@ fn initialize_core_logic(app_handle: &AppHandle) {
     app_handle.manage(transcription_manager.clone());
     history_manager.start_cleanup();
     app_handle.manage(history_manager.clone());
+    // Whatever couldn't be sent last time, such as while offline.
+    word_counter::report(app_handle);
     app_handle.manage(Arc::new(cleanup::Cleanup::new()));
     if model_manager.cleanup_model_path().is_some() {
         cleanup::Cleanup::warm_up(app_handle);
@@ -272,7 +275,7 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         .menu(&menu)
         .show_menu_on_left_click(true)
         .on_menu_event(|app, event| match event.id.as_ref() {
-            tray::MENU_SETTINGS => show_main_window(app),
+            tray::MENU_OPEN => show_main_window(app),
             tray::MENU_QUIT => app.exit(0),
             _ => {}
         })
@@ -732,6 +735,7 @@ pub fn run(cli_args: CliArgs) {
             commands::transcription::get_language_status,
             commands::transcription::unload_model_manually,
             commands::history::get_history_entries,
+            commands::history::get_daily_stats,
             commands::history::toggle_history_entry_saved,
             commands::history::get_audio_file_path,
             commands::history::delete_history_entry,

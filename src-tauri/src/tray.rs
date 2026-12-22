@@ -334,7 +334,7 @@ pub fn version_label(app: &AppHandle) -> String {
     format!("{} {version}{dev}", crate::utils::APP_NAME)
 }
 
-pub const MENU_SETTINGS: &str = "settings";
+pub const MENU_OPEN: &str = "open";
 pub const MENU_QUIT: &str = "quit";
 
 /// The menu a click on the icon opens: the version, the window, and quitting.
@@ -346,7 +346,7 @@ pub fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         &[
             &MenuItem::new(app, version_label(app), false, None::<&str>)?,
             &PredefinedMenuItem::separator(app)?,
-            &MenuItem::with_id(app, MENU_SETTINGS, strings.settings, true, None::<&str>)?,
+            &MenuItem::with_id(app, MENU_OPEN, strings.open_app, true, None::<&str>)?,
             &MenuItem::with_id(app, MENU_QUIT, strings.quit, true, Some("Cmd+Q"))?,
         ],
     )

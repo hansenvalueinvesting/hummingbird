@@ -1,6 +1,6 @@
 {
   "tray": {
-    "settings": "Nastavení...",
+    "openApp": "Otevřít aplikaci",
     "checkUpdates": "Zkontrolovat aktualizace...",
     "copyLastTranscript": "Zkopírovat poslední přepis",
     "unloadModel": "Uvolnit model",

@@ -1,6 +1,6 @@
 {
   "tray": {
-    "settings": "הגדרות...",
+    "openApp": "פתיחת האפליקציה",
     "checkUpdates": "בדוק עדכונים...",
     "copyLastTranscript": "העתק את התמלול האחרון",
     "unloadModel": "פרוק מודל",

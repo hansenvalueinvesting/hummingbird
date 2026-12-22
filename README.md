@@ -2,9 +2,11 @@
 
 # Hummingbird
 
+![Words transcribed by everyone using Hummingbird](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fuhnvmozjjjgpgaltsbwz.supabase.co%2Frest%2Fv1%2Frpc%2Fhummingbird_stats%3Fapikey%3Dsb_publishable_0GmClbONuhRyEoH588ArXQ__IxXW3YS&query=%24.formatted&label=words%20transcribed&color=0f6f6b&cacheSeconds=300)
+
 Dictation for the Mac that cleans up what you say. Hold a shortcut, talk, let go, and tidy text is pasted where your cursor is. "Um, let's meet Tuesday, no wait, Wednesday" becomes "Let's meet Wednesday."
 
-Free, open source, and no usage limit. Speech recognition and cleanup both run on your Mac; the internet is only used to download the two models the first time and to look for updates on GitHub.
+Free, open source, and no usage limit. Speech recognition and cleanup both run on your Mac; the internet is only used to download the two models the first time, to look for updates on GitHub, and to add each dictation's word count to the total above. Only that number is sent, never what you said or who you are.
 
 ## Download
 
@@ -19,6 +21,10 @@ There are two: the shortcut (Option+Space to start with) and the languages you s
 ## History
 
 The clock in the top right corner opens your past dictations: when, the raw text, the polished text with the changes marked, and the recording. They stay on your Mac, and each is deleted after a week.
+
+## Statistics
+
+The chart next to the clock shows how many words and recordings you have dictated, and a heat map of words per day. Only the daily counts are kept, so they stay after the dictations themselves are deleted.
 
 ## Updates
 

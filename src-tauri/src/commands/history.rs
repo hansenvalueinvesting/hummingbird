@@ -1,5 +1,5 @@
 use crate::managers::{
-    history::{HistoryEntry, HistoryManager, PaginatedHistory},
+    history::{DailyStats, HistoryEntry, HistoryManager, PaginatedHistory},
     transcription_jobs::TranscriptionJobManager,
 };
 use std::path::PathBuf;
@@ -18,6 +18,15 @@ pub async fn get_history_entries(
         .get_history_entries(cursor, limit)
         .await
         .map_err(|e| e.to_string())
+}
+
+/// Words and recordings for every day with a dictation, oldest first.
+#[tauri::command]
+#[specta::specta]
+pub async fn get_daily_stats(
+    history_manager: State<'_, Arc<HistoryManager>>,
+) -> Result<Vec<DailyStats>, String> {
+    history_manager.get_daily_stats().map_err(|e| e.to_string())
 }
 
 #[tauri::command]

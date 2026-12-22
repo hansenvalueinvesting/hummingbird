@@ -46,6 +46,18 @@ static MIGRATIONS: &[M] = &[
 /// [`HistoryManager::apply_migrations`].
 const ADDED_COLUMNS: &[&str] = &["source_name", "language", "language_source", "raw_text"];
 
+/// Words and recordings per local day, kept for good: dictations themselves are
+/// deleted after a week. Outside [`MIGRATIONS`] like [`ADDED_COLUMNS`].
+const CREATE_DAILY_STATS: &str = "CREATE TABLE daily_stats (
+    day TEXT PRIMARY KEY,
+    words INTEGER NOT NULL,
+    recordings INTEGER NOT NULL
+)";
+
+/// How many of the words in `daily_stats` the shared total already has; see
+/// [`crate::word_counter`]. Always one row.
+const CREATE_REPORTED_WORDS: &str = "CREATE TABLE reported_words AS SELECT 0 AS words";
+
 /// Every column a [`HistoryEntry`] is read from.
 const ENTRY_COLUMNS: &str = "id, file_name, timestamp, saved, title, transcription_text, \
     post_processed_text, post_process_prompt, post_process_requested, source_name, language, \
@@ -91,6 +103,22 @@ pub struct HistoryEntry {
     pub language: Option<String>,
     /// How that language was chosen; `None` before it was recorded.
     pub language_source: Option<LanguageSource>,
+}
+
+/// What was dictated on one day.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize, Type)]
+pub struct DailyStats {
+    /// The local date, as `YYYY-MM-DD`.
+    pub day: String,
+    pub words: i64,
+    pub recordings: i64,
+}
+
+/// Words in `text`; a lone dash or other punctuation isn't one.
+fn count_words(text: &str) -> i64 {
+    text.split_whitespace()
+        .filter(|word| word.chars().any(char::is_alphanumeric))
+        .count() as i64
 }
 
 pub struct HistoryManager {
@@ -193,7 +221,103 @@ impl HistoryManager {
             }
         }
 
+        Self::create_daily_stats(conn)
+    }
+
+    /// Creates the statistics table once, counting the dictations still in
+    /// history.
+    fn create_daily_stats(conn: &mut Connection) -> Result<()> {
+        let exists: bool = conn.query_row(
+            "SELECT COUNT(*) > 0 FROM sqlite_master WHERE type = 'table' AND name = 'daily_stats'",
+            [],
+            |row| row.get(0),
+        )?;
+        if exists {
+            return Ok(());
+        }
+
+        let tx = conn.transaction()?;
+        tx.execute(CREATE_DAILY_STATS, [])?;
+        tx.execute(CREATE_REPORTED_WORDS, [])?;
+        let entries = tx
+            .prepare(&format!(
+                "SELECT {ENTRY_COLUMNS} FROM transcription_history WHERE source_name IS NULL"
+            ))?
+            .query_map([], Self::map_history_entry)?
+            .collect::<rusqlite::Result<Vec<_>>>()?;
+        for entry in &entries {
+            Self::add_to_daily_stats(&tx, entry)?;
+        }
+        tx.commit()?;
+        info!("Started statistics from {} history entries", entries.len());
+
         Ok(())
+    }
+
+    /// Counts a dictation towards its day. One that heard nothing is left out,
+    /// as it is from the history screen.
+    fn add_to_daily_stats(conn: &Connection, entry: &HistoryEntry) -> Result<()> {
+        let text = entry
+            .post_processed_text
+            .as_deref()
+            .unwrap_or(&entry.transcription_text);
+        if text.trim().is_empty() {
+            return Ok(());
+        }
+        let day = DateTime::from_timestamp(entry.timestamp, 0)
+            .ok_or_else(|| anyhow!("Invalid timestamp {}", entry.timestamp))?
+            .with_timezone(&Local)
+            .format("%Y-%m-%d")
+            .to_string();
+        conn.execute(
+            "INSERT INTO daily_stats (day, words, recordings) VALUES (?1, ?2, 1)
+             ON CONFLICT (day) DO UPDATE SET
+                 words = words + excluded.words,
+                 recordings = recordings + 1",
+            params![day, count_words(text)],
+        )?;
+        Ok(())
+    }
+
+    fn daily_stats_with_conn(conn: &Connection) -> Result<Vec<DailyStats>> {
+        let mut stmt =
+            conn.prepare("SELECT day, words, recordings FROM daily_stats ORDER BY day")?;
+        let rows = stmt.query_map([], |row| {
+            Ok(DailyStats {
+                day: row.get(0)?,
+                words: row.get(1)?,
+                recordings: row.get(2)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    fn unreported_words_with_conn(conn: &Connection) -> Result<i64> {
+        Ok(conn.query_row(
+            "SELECT (SELECT COALESCE(SUM(words), 0) FROM daily_stats)
+                  - (SELECT words FROM reported_words)",
+            [],
+            |row| row.get(0),
+        )?)
+    }
+
+    fn mark_words_reported_with_conn(conn: &Connection, words: i64) -> Result<()> {
+        conn.execute("UPDATE reported_words SET words = words + ?1", [words])?;
+        Ok(())
+    }
+
+    /// Words dictated that the shared total doesn't have yet.
+    pub fn unreported_words(&self) -> Result<i64> {
+        Self::unreported_words_with_conn(&self.get_connection()?)
+    }
+
+    pub fn mark_words_reported(&self, words: i64) -> Result<()> {
+        Self::mark_words_reported_with_conn(&self.get_connection()?, words)
+    }
+
+    /// Every day with a dictation, oldest first.
+    pub fn get_daily_stats(&self) -> Result<Vec<DailyStats>> {
+        Self::daily_stats_with_conn(&self.get_connection()?)
     }
 
     fn has_column(conn: &Connection, name: &str) -> Result<bool> {
@@ -384,6 +508,12 @@ impl HistoryManager {
         entry.id = conn.last_insert_rowid();
 
         debug!("Saved history entry with id {}", entry.id);
+
+        // Before the event, which makes an open statistics screen reload.
+        if let Err(e) = Self::add_to_daily_stats(&conn, &entry) {
+            error!("Failed to update statistics: {}", e);
+        }
+        crate::word_counter::report(&self.app_handle);
 
         // Emit typed event for real-time frontend updates
         if let Err(e) = (HistoryUpdatePayload::Added {
@@ -793,6 +923,48 @@ mod tests {
         assert_eq!(entry.language.as_deref(), Some("de"));
         assert_eq!(entry.language_source, Some(LanguageSource::Detected));
         assert_eq!(latest("from_the_future").language_source, None);
+    }
+
+    #[test]
+    fn counts_words_not_punctuation() {
+        assert_eq!(count_words("Let's meet - on  Wednesday,\n at 10."), 6);
+        assert_eq!(count_words(" ... "), 0);
+    }
+
+    #[test]
+    fn statistics_start_from_history_and_outlive_it() {
+        let mut conn = setup_conn();
+        let noon = |day| {
+            chrono::TimeZone::with_ymd_and_hms(&Local, 2026, 12, day, 12, 0, 0)
+                .unwrap()
+                .timestamp()
+        };
+        insert_entry(&conn, noon(1), "um three raw words", Some("two words"));
+        insert_entry(&conn, noon(1), "one", None);
+        insert_entry(&conn, noon(2), "", None);
+        insert_entry(&conn, noon(3), "three more words", None);
+        HistoryManager::create_daily_stats(&mut conn).expect("create statistics");
+
+        conn.execute("DELETE FROM transcription_history", [])
+            .expect("expire history");
+        // Opening it again neither fails nor recounts.
+        HistoryManager::create_daily_stats(&mut conn).expect("keep statistics");
+
+        let day = |day: &str, words, recordings| DailyStats {
+            day: day.to_string(),
+            words,
+            recordings,
+        };
+        assert_eq!(
+            HistoryManager::daily_stats_with_conn(&conn).expect("read statistics"),
+            vec![day("2026-12-01", 3, 2), day("2026-12-03", 3, 1)]
+        );
+
+        // Reported words are never reported again.
+        let unreported = || HistoryManager::unreported_words_with_conn(&conn).unwrap();
+        assert_eq!(unreported(), 6);
+        HistoryManager::mark_words_reported_with_conn(&conn, 4).expect("mark reported");
+        assert_eq!(unreported(), 2);
     }
 
     #[test]

@@ -1,6 +1,6 @@
 {
   "tray": {
-    "settings": "Paramètres...",
+    "openApp": "Ouvrir l'application",
     "checkUpdates": "Rechercher des mises à jour...",
     "copyLastTranscript": "Copier la dernière transcription",
     "unloadModel": "Décharger le modèle",

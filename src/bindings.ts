@@ -976,6 +976,17 @@ async getHistoryEntries(cursor: number | null, limit: number | null) : Promise<R
     else return { status: "error", error: e  as any };
 }
 },
+/**
+ * Words and recordings for every day with a dictation, oldest first.
+ */
+async getDailyStats() : Promise<Result<DailyStats[], string>> {
+    try {
+    return { status: "ok", data: await TAURI_INVOKE("get_daily_stats") };
+} catch (e) {
+    if(e instanceof Error) throw e;
+    else return { status: "error", error: e  as any };
+}
+},
 async toggleHistoryEntrySaved(id: number) : Promise<Result<null, string>> {
     try {
     return { status: "ok", data: await TAURI_INVOKE("toggle_history_entry_saved", { id }) };
@@ -1216,6 +1227,14 @@ export type ChineseScript =
 "traditional_hk"
 export type ClipboardHandling = "dont_modify" | "copy_to_clipboard"
 export type CustomSounds = { start: boolean; stop: boolean }
+/**
+ * What was dictated on one day.
+ */
+export type DailyStats = { 
+/**
+ * The local date, as `YYYY-MM-DD`.
+ */
+day: string; words: number; recordings: number }
 export type GpuDeviceOption = { id: string; name: string; total_vram_mb: number }
 export type HistoryEntry = { id: number; file_name: string; timestamp: number; saved: boolean; title: string; transcription_text: string; 
 /**

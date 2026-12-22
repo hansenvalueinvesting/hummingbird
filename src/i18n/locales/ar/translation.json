@@ -1,6 +1,6 @@
 {
   "tray": {
-    "settings": "الإعدادات...",
+    "openApp": "فتح التطبيق",
     "checkUpdates": "التحقق من وجود تحديثات...",
     "copyLastTranscript": "نسخ آخر نص تم تفريغه",
     "unloadModel": "تفريغ النموذج",

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { History, X } from "lucide-react";
+import { ChartColumn, History, type LucideIcon, X } from "lucide-react";
 import {
   checkAccessibilityPermission,
   checkMicrophonePermission,
@@ -11,10 +11,13 @@ import { NoticePanel } from "@/components/notices/NoticePanel";
 import { HistoryScreen } from "@/components/simple/HistoryScreen";
 import { SetupScreen } from "@/components/simple/SetupScreen";
 import { SimpleSettings } from "@/components/simple/SimpleSettings";
+import { StatsScreen } from "@/components/simple/StatsScreen";
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
 import { useSettingsStore } from "@/stores/settingsStore";
 
 type Screen = "setup" | "settings";
+/** What the corner buttons open over the settings. */
+type Page = "history" | "stats";
 
 /** Setup shows on first run, and again if a permission or a model is gone. */
 const needsSetup = async (): Promise<boolean> => {
@@ -29,10 +32,25 @@ const needsSetup = async (): Promise<boolean> => {
   return !(models.speech && models.cleanup && accessibility && microphone);
 };
 
+const CornerButton: React.FC<{
+  icon: LucideIcon;
+  label: string;
+  onClick: () => void;
+}> = ({ icon: Icon, label, onClick }) => (
+  <button
+    type="button"
+    aria-label={label}
+    onClick={onClick}
+    className="rounded-md bg-background p-1.5 text-ink-3 transition-colors hover:text-text cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary"
+  >
+    <Icon className="size-5" />
+  </button>
+);
+
 function App() {
   const { t, i18n } = useTranslation();
   const [screen, setScreen] = useState<Screen | null>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const [page, setPage] = useState<Page | null>(null);
   const initialized = useRef(false);
   const refreshAudioDevices = useSettingsStore((s) => s.refreshAudioDevices);
   const refreshOutputDevices = useSettingsStore((s) => s.refreshOutputDevices);
@@ -66,6 +84,11 @@ function App() {
     refreshOutputDevices();
   }, [screen, refreshAudioDevices, refreshOutputDevices]);
 
+  const openPage = (next: Page | null) => {
+    setPage(next);
+    window.scrollTo(0, 0);
+  };
+
   if (screen === null) return null;
   return (
     <div dir={getLanguageDirection(i18n.language)}>
@@ -73,24 +96,31 @@ function App() {
         <SetupScreen onDone={() => setScreen("settings")} />
       ) : (
         <>
-          {historyOpen ? <HistoryScreen /> : <SimpleSettings />}
-          <button
-            type="button"
-            aria-label={
-              historyOpen ? t("common.close") : t("settings.history.title")
-            }
-            onClick={() => {
-              setHistoryOpen(!historyOpen);
-              window.scrollTo(0, 0);
-            }}
-            className="fixed end-4 top-4 rounded-md bg-background p-1.5 text-ink-3 transition-colors hover:text-text cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-logo-primary"
-          >
-            {historyOpen ? (
-              <X className="size-5" />
+          {page === "history" && <HistoryScreen />}
+          {page === "stats" && <StatsScreen />}
+          {page === null && <SimpleSettings />}
+          <div className="fixed end-4 top-4 flex gap-1">
+            {page === null ? (
+              <>
+                <CornerButton
+                  icon={ChartColumn}
+                  label={t("statsScreen.title")}
+                  onClick={() => openPage("stats")}
+                />
+                <CornerButton
+                  icon={History}
+                  label={t("settings.history.title")}
+                  onClick={() => openPage("history")}
+                />
+              </>
             ) : (
-              <History className="size-5" />
+              <CornerButton
+                icon={X}
+                label={t("common.close")}
+                onClick={() => openPage(null)}
+              />
             )}
-          </button>
+          </div>
         </>
       )}
       <NoticePanel />
